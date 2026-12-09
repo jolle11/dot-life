@@ -23,6 +23,7 @@ No es una herramienta médica ni una calculadora demográfica. La esperanza de v
 - Hitos puntuales o por rango de fechas.
 - Panel de estadísticas con métricas básicas y métricas "fun stats".
 - Exportación de la cuadrícula a PNG.
+- Exportación e importación de datos en JSON (copia de seguridad o migración entre navegadores).
 - Enlace compartible en modo solo lectura.
 - Tema claro/oscuro con preferencia del sistema.
 - Interfaz traducida a 12 idiomas: `es`, `ca`, `en`, `fr`, `de`, `pt`, `it`, `ja`, `ko`, `zh`, `ar`, `hi`.
@@ -35,6 +36,7 @@ La app no depende de backend. Todo ocurre en cliente:
 - La configuración principal se guarda en `localStorage`.
 - El tema y el idioma también se guardan en `localStorage`.
 - Cuando compartes una vista, el estado relevante se serializa en la URL.
+- Puedes descargar tus datos como JSON y volver a importarlos en otro navegador o dispositivo.
 - Si se abre una URL compartida, la app entra en modo compartido y muestra esa configuración en solo lectura.
 
 Esto hace que el producto sea simple de desplegar, barato de operar y bastante portable.
@@ -54,7 +56,7 @@ Consideraciones importantes:
 - No hay cuentas de usuario.
 - No hay base de datos.
 - No hay API propia.
-- La fecha de nacimiento y los hitos no salen del navegador salvo que el usuario comparta la URL.
+- La fecha de nacimiento y los hitos no salen del navegador salvo que el usuario comparta la URL o exporte sus datos.
 - Las vistas compartidas se marcan con `noindex` para evitar indexación en buscadores.
 
 ## Configuración por defecto
@@ -125,7 +127,7 @@ Piezas importantes:
 - `components/DotGrid.tsx`: renderizado de la cuadrícula y lógica visual de puntos e hitos.
 - `components/StatsPanel.tsx`: métricas de vida vivida/restante.
 - `components/SettingsDrawer.tsx`: configuración principal.
-- `lib/storage.ts`: persistencia local.
+- `lib/storage.ts`: persistencia local y validación/normalización de datos importados.
 - `lib/share.ts`: serialización/deserialización del modo compartido.
 - `lib/calculations.ts`: cálculos de fechas, unidades y estadísticas.
 - `lib/i18n/`: traducciones.
@@ -139,6 +141,33 @@ Cuando el usuario genera un enlace:
 - La vista compartida reconstruye una configuración equivalente en cliente.
 
 Eso permite compartir una versión fiel de la cuadrícula sin necesidad de persistencia en servidor.
+
+## Exportar e importar datos
+
+Desde el menú de la app puedes descargar un archivo `dot-life-data-YYYY-MM-DD.json` con este formato:
+
+```json
+{
+  "app": "dot-life",
+  "version": 1,
+  "exportedAt": "2026-01-01T00:00:00.000Z",
+  "locale": "es",
+  "theme": "dark",
+  "config": {
+    "birthDate": "1990-05-17",
+    "lifeExpectancy": 80,
+    "viewMode": "weeks",
+    "milestones": [],
+    "dotShape": "circle"
+  }
+}
+```
+
+Al importar (`lib/storage.ts` → `parseImportedConfig`):
+
+- Se acepta tanto el objeto completo como un `config` suelto.
+- Los valores se validan y normalizan: fechas inválidas se descartan, la esperanza de vida se acota a su rango, y vista/forma desconocidas vuelven al valor por defecto.
+- Los hitos sin etiqueta o con fecha inválida se ignoran; si falta `id` o `color` se generan automáticamente.
 
 ## UX y accesibilidad
 
@@ -171,7 +200,9 @@ No requiere secretos ni configuración especial para arrancar.
 
 ## Notas operativas
 
-- El layout carga un script externo de analítica desde `https://assets.onedollarstats.com/stonks.js`.
+- El layout carga dos scripts externos de analítica (sin cookies ni datos de la configuración del usuario):
+  - [Umami](https://umami.is) autoalojado en `https://umamis.up.railway.app/script.js`.
+  - OneDollarStats desde `https://assets.onedollarstats.com/stonks.js`.
 - La exportación PNG se hace en cliente usando `html-to-image`.
 - Sin JavaScript, la app muestra un fallback informativo, pero la funcionalidad principal requiere JS.
 
