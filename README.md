@@ -26,7 +26,7 @@ No es una herramienta médica ni una calculadora demográfica. La esperanza de v
 - Exportación e importación de datos en JSON (copia de seguridad o migración entre navegadores).
 - Enlace compartible en modo solo lectura.
 - Tema claro/oscuro con preferencia del sistema.
-- Interfaz traducida a 12 idiomas: `es`, `ca`, `en`, `fr`, `de`, `pt`, `it`, `ja`, `ko`, `zh`, `ar`, `hi`.
+- Interfaz traducida a 15 idiomas: `es`, `ca`, `en`, `fr`, `de`, `pt`, `it`, `nl`, `gl`, `eu`, `ja`, `ko`, `zh`, `ar`, `hi`.
 - Atajos de teclado para cambiar de vista y abrir ayuda.
 
 ## Cómo funciona

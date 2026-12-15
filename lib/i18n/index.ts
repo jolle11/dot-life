@@ -6,11 +6,14 @@ import { ca } from "./ca";
 import { de } from "./de";
 import { en } from "./en";
 import { es } from "./es";
+import { eu } from "./eu";
 import { fr } from "./fr";
+import { gl } from "./gl";
 import { hi } from "./hi";
 import { it } from "./it";
 import { ja } from "./ja";
 import { ko } from "./ko";
+import { nl } from "./nl";
 import { pt } from "./pt";
 import type { Locale, Translations } from "./types";
 import { zh } from "./zh";
@@ -25,6 +28,9 @@ export const locales: Record<Locale, Translations> = {
   de,
   pt,
   it,
+  nl,
+  gl,
+  eu,
   ja,
   ko,
   zh,
@@ -42,6 +48,9 @@ const DATE_LOCALES: Record<Locale, string> = {
   de: "de-DE",
   pt: "pt-BR",
   it: "it-IT",
+  nl: "nl-NL",
+  gl: "gl-ES",
+  eu: "eu-ES",
   ja: "ja-JP",
   ko: "ko-KR",
   zh: "zh-CN",

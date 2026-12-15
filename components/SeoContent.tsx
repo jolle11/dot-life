@@ -251,6 +251,105 @@ const seoCopy: Record<Locale, SeoCopy> = {
     websiteDescription:
       "Visualizza quanto tempo della tua vita hai già vissuto e quanto ne resta. Ogni punto rappresenta una settimana, un mese o un anno della tua vita. Aggiungi traguardi e condividi la tua griglia.",
   },
+  nl: {
+    label: "Levenskalender",
+    introTitle:
+      "Een interactieve levenskalender om je leven in weken, maanden of jaren te visualiseren",
+    introBody:
+      "dot life helpt je de tijd concreet te zien. In plaats van je leven als een abstract getal te zien, staat elke stip voor een echte tijdseenheid, zodat je je levensfasen, keuzes en de mijlpalen die je verhaal hebben gevormd beter begrijpt.",
+    benefitsTitle: "Waarvoor dient het",
+    benefits: [
+      "Zet je levensverwachting om in een visueel raster van weken, maanden of jaren.",
+      "Zie in één oogopslag hoeveel tijd je hebt geleefd en hoeveel er nog voor je ligt.",
+      "Voeg persoonlijke mijlpalen toe om je leven als een echte tijdlijn te zien.",
+    ],
+    faqTitle: "Veelgestelde vragen",
+    faqItems: [
+      {
+        question: "Wat is dot life?",
+        answer:
+          "dot life is een visuele levenskalender-app die je leven omzet in stippen, zodat je het verstrijken van de tijd tastbaar begrijpt.",
+      },
+      {
+        question: "Hoe werkt het levensraster?",
+        answer:
+          "Je voert je geboortedatum en een geschatte levensverwachting in. De app tekent een raster waarin elke stip een week, een maand of een jaar voorstelt.",
+      },
+      {
+        question: "Worden mijn gegevens opgeslagen?",
+        answer:
+          "Je instellingen worden lokaal in je browser opgeslagen. Je hebt geen account nodig om de app te gebruiken.",
+      },
+    ],
+    websiteDescription:
+      "Zie hoeveel tijd je hebt geleefd en hoeveel je nog over hebt. Elke stip is een week, een maand of een jaar van je leven. Voeg mijlpalen toe en deel je raster.",
+  },
+  gl: {
+    label: "Calendario de vida",
+    introTitle:
+      "Un calendario de vida interactivo para visualizar a túa vida en semanas, meses ou anos",
+    introBody:
+      "dot life axúdache a ver o tempo de forma concreta. En lugar de pensar na túa vida como un número abstracto, cada punto representa unha unidade real de tempo e permíteche entender mellor as túas etapas, as túas decisións e os fitos que marcaron a túa historia.",
+    benefitsTitle: "Para que serve",
+    benefits: [
+      "Converte a túa esperanza de vida nunha cuadrícula visual de semanas, meses ou anos.",
+      "Entende dunha ollada canto tempo viviches e canto queda por diante.",
+      "Engade fitos persoais para ver a túa vida como unha liña temporal real.",
+    ],
+    faqTitle: "Preguntas frecuentes",
+    faqItems: [
+      {
+        question: "Que é dot life?",
+        answer:
+          "dot life é unha aplicación visual tipo calendario de vida que transforma a túa vida en puntos para axudarche a entender o paso do tempo de forma tanxible.",
+      },
+      {
+        question: "Como funciona a cuadrícula de vida?",
+        answer:
+          "Introduces a túa data de nacemento e unha esperanza de vida estimada. A aplicación debuxa unha cuadrícula na que cada punto representa unha semana, un mes ou un ano.",
+      },
+      {
+        question: "Gárdanse os meus datos?",
+        answer:
+          "A configuración gárdase localmente no teu navegador. Non fai falta crear unha conta para usar a aplicación.",
+      },
+    ],
+    websiteDescription:
+      "Visualiza canto tempo viviches e canto che queda. Cada punto é unha semana, un mes ou un ano da túa vida. Engade fitos e comparte a túa cuadrícula.",
+  },
+  eu: {
+    label: "Bizitzaren egutegia",
+    introTitle:
+      "Bizitzaren egutegi interaktibo bat zure bizitza asteka, hilabeteka edo urteka ikusteko",
+    introBody:
+      "dot life-k denbora modu zehatzean ikusten laguntzen dizu. Zure bizitza zenbaki abstraktu gisa pentsatu beharrean, puntu bakoitzak denbora-unitate erreal bat adierazten du, eta zure etapak, erabakiak eta zure historia markatu duten mugarriak hobeto ulertzen laguntzen dizu.",
+    benefitsTitle: "Zertarako balio du",
+    benefits: [
+      "Bihurtu zure bizi-itxaropena aste, hilabete edo urteetako sareta bisual batean.",
+      "Ulertu begirada batean zenbat denbora bizi izan duzun eta zenbat geratzen den.",
+      "Gehitu mugarri pertsonalak zure bizitza benetako denbora-lerro gisa ikusteko.",
+    ],
+    faqTitle: "Ohiko galderak",
+    faqItems: [
+      {
+        question: "Zer da dot life?",
+        answer:
+          "dot life bizitzaren egutegi motako aplikazio bisual bat da, zure bizitza puntu bihurtzen duena denboraren joana modu ukigarrian ulertzen laguntzeko.",
+      },
+      {
+        question: "Nola funtzionatzen du bizitzaren saretak?",
+        answer:
+          "Zure jaiotze-data eta gutxi gorabeherako bizi-itxaropena sartzen dituzu. Aplikazioak sareta bat marrazten du, non puntu bakoitzak aste, hilabete edo urte bat adierazten duen.",
+      },
+      {
+        question: "Gordetzen al dira nire datuak?",
+        answer:
+          "Konfigurazioa zure nabigatzailean gordetzen da, lokalean. Ez duzu konturik sortu behar aplikazioa erabiltzeko.",
+      },
+    ],
+    websiteDescription:
+      "Ikusi zenbat denbora bizi izan duzun eta zenbat geratzen zaizun. Puntu bakoitza zure bizitzako aste, hilabete edo urte bat da. Gehitu mugarriak eta partekatu zure sareta.",
+  },
   ja: {
     label: "Life Calendar",
     introTitle:
