@@ -1,17 +1,34 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
 export const alt = "dot life — Visualiza tu vida en puntos";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OgImage() {
-  // Generate a mini dot grid for visual effect
-  const cols = 52;
-  const rows = 6;
-  const lived = 28 * 52; // ~28 years as example
-  const rowIds = Array.from({ length: rows }, (_, row) => `row-${row}`);
-  const colIds = Array.from({ length: cols }, (_, col) => `col-${col}`);
+const COLS = 46;
+const ROWS = 15;
+const STEP = 25.4;
+const NOW = 9 * COLS + 27;
+
+function dotGrid() {
+  const dots = Array.from({ length: COLS * ROWS }, (_, i) => {
+    const x = 28.5 + (i % COLS) * STEP;
+    const y = 28.5 + Math.floor(i / COLS) * STEP;
+    const isNow = i === NOW;
+    const fill = isNow ? "#7c83ff" : i < NOW ? "#f4f4f5" : "#3a3a3f";
+    return `<circle cx="${x}" cy="${y}" r="${isNow ? 17 : 7.5}" fill="${fill}"/>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="410" viewBox="0 0 1200 410">${dots}</svg>`;
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
+}
+
+export default async function OgImage() {
+  const [regular, bold] = await Promise.all(
+    ["Geist-Regular.ttf", "Geist-Bold.ttf"].map((file) =>
+      readFile(join(process.cwd(), "assets", file)),
+    ),
+  );
 
   return new ImageResponse(
     <div
@@ -20,79 +37,44 @@ export default function OgImage() {
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
         backgroundColor: "#18181b",
-        fontFamily: "system-ui, sans-serif",
+        fontFamily: "Geist",
       }}
     >
-      {/* Dot grid preview */}
+      {/* biome-ignore lint/performance/noImgElement: next/image is not available in ImageResponse */}
+      <img src={dotGrid()} width={1200} height={410} alt="" />
+      <div
+        style={{
+          fontSize: 104,
+          lineHeight: 1,
+          fontWeight: 700,
+          color: "#fafafa",
+          letterSpacing: "-0.04em",
+          marginLeft: 44,
+          marginTop: 18,
+        }}
+      >
+        Estás aquí.
+      </div>
       <div
         style={{
           display: "flex",
-          flexDirection: "column",
-          gap: "4px",
-          marginBottom: "40px",
+          gap: 16,
+          fontSize: 32,
+          marginLeft: 50,
+          marginTop: 20,
         }}
       >
-        {rowIds.map((rowId, row) => (
-          <div
-            key={rowId}
-            style={{
-              display: "flex",
-              gap: "4px",
-            }}
-          >
-            {colIds.map((colId, col) => {
-              const idx = row * cols + col;
-              const isLived = idx < lived / (80 / rows);
-              return (
-                <div
-                  key={`${rowId}-${colId}`}
-                  style={{
-                    width: "12px",
-                    height: "12px",
-                    borderRadius: "50%",
-                    backgroundColor: isLived ? "#e4e4e7" : "#3f3f46",
-                  }}
-                />
-              );
-            })}
-          </div>
-        ))}
+        <span style={{ color: "#fafafa", fontWeight: 700 }}>dot life</span>
+        <span style={{ color: "#a1a1aa" }}>Tu vida, punto a punto</span>
       </div>
-
-      {/* Title */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
-          marginBottom: "16px",
-        }}
-      >
-        <span
-          style={{
-            fontSize: "56px",
-            fontWeight: 800,
-            color: "#fafafa",
-            letterSpacing: "-0.02em",
-          }}
-        >
-          dot life
-        </span>
-      </div>
-
-      {/* Subtitle */}
-      <span
-        style={{
-          fontSize: "24px",
-          color: "#a1a1aa",
-        }}
-      >
-        Visualiza tu vida en puntos
-      </span>
     </div>,
-    { ...size },
+    {
+      ...size,
+      fonts: [
+        { name: "Geist", data: regular, weight: 400 },
+        { name: "Geist", data: bold, weight: 700 },
+      ],
+    },
   );
 }

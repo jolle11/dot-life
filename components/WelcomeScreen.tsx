@@ -1,8 +1,8 @@
 "use client";
 
-import { CirclesFour } from "@phosphor-icons/react";
 import { m } from "framer-motion";
 import { useState } from "react";
+import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useT } from "@/lib/i18n";
 import { useTodayDateInputMax } from "@/lib/useTodayDateInputMax";
@@ -48,11 +48,7 @@ export function WelcomeScreen({ onSubmit }: Props) {
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.1 }}
           >
-            <CirclesFour
-              size={56}
-              weight="duotone"
-              className="text-zinc-800 dark:text-zinc-200"
-            />
+            <Logo size={64} />
           </m.div>
           <h1 className="text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
             dot life

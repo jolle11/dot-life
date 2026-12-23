@@ -1,14 +1,10 @@
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 
 export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-white p-4 dark:bg-zinc-900">
-      <div className="mb-4 grid grid-cols-2 gap-1.5">
-        <div className="h-3 w-3 rounded-full bg-zinc-300 dark:bg-zinc-600" />
-        <div className="h-3 w-3 rounded-full bg-zinc-300 dark:bg-zinc-600" />
-        <div className="h-3 w-3 rounded-full bg-zinc-300 dark:bg-zinc-600" />
-        <div className="h-3 w-3 rounded-full bg-zinc-200 dark:bg-zinc-700" />
-      </div>
+      <Logo size={48} className="mb-5" />
       <h1 className="mb-1 text-xl font-bold text-zinc-900 dark:text-zinc-100">
         404
       </h1>

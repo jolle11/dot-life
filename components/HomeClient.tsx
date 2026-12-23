@@ -3,7 +3,6 @@
 import {
   CaretDown,
   Check,
-  CirclesFour,
   DownloadSimple,
   Export,
   LinkSimple,
@@ -22,6 +21,7 @@ import {
 import { DotGrid } from "@/components/DotGrid";
 import { Footer } from "@/components/Footer";
 import { LocalePicker } from "@/components/LocalePicker";
+import { Logo } from "@/components/Logo";
 import { MilestoneEditor } from "@/components/MilestoneEditor";
 import { QuickMilestone } from "@/components/QuickMilestone";
 import { SeoContent } from "@/components/SeoContent";
@@ -450,11 +450,7 @@ export function HomeClient({
           <header className="sticky top-0 z-40 border-b border-zinc-100 bg-white/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
             <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
               <div className="flex items-center gap-2">
-                <CirclesFour
-                  size={24}
-                  weight="duotone"
-                  className="text-zinc-800 dark:text-zinc-200"
-                />
+                <Logo size={22} />
                 <h1 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                   dot life
                 </h1>
