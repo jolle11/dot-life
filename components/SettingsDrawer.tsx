@@ -1,7 +1,7 @@
 "use client";
 
 import { Question, X } from "@phosphor-icons/react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, domMax, LazyMotion, m } from "framer-motion";
 import { BirthDateInput } from "@/components/BirthDateInput";
 import { DotShapePicker } from "@/components/DotShapePicker";
 import { LifeExpectancySlider } from "@/components/LifeExpectancySlider";
@@ -30,7 +30,7 @@ function DrawerContent({
   return (
     <>
       {/* Backdrop */}
-      <motion.div
+      <m.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -40,7 +40,7 @@ function DrawerContent({
       />
 
       {/* Drawer */}
-      <motion.aside
+      <m.aside
         ref={trapRef}
         role="dialog"
         aria-modal="true"
@@ -125,13 +125,17 @@ function DrawerContent({
             {t.keyboardShortcuts}
           </button>
         </div>
-      </motion.aside>
+      </m.aside>
     </>
   );
 }
 
 export function SettingsDrawer({ open, ...rest }: Props) {
+  // The drawer uses drag (swipe to close), which is not part of the
+  // domAnimation feature set loaded at the app root.
   return (
-    <AnimatePresence>{open && <DrawerContent {...rest} />}</AnimatePresence>
+    <LazyMotion features={domMax} strict>
+      <AnimatePresence>{open && <DrawerContent {...rest} />}</AnimatePresence>
+    </LazyMotion>
   );
 }

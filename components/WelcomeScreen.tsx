@@ -1,7 +1,7 @@
 "use client";
 
 import { CirclesFour } from "@phosphor-icons/react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useT } from "@/lib/i18n";
@@ -35,7 +35,7 @@ export function WelcomeScreen({ onSubmit }: Props) {
         />
       </div>
 
-      <motion.div
+      <m.div
         initial={false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
@@ -43,7 +43,7 @@ export function WelcomeScreen({ onSubmit }: Props) {
       >
         {/* Logo & title */}
         <div className="flex flex-col items-center gap-4">
-          <motion.div
+          <m.div
             initial={false}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.1 }}
@@ -53,7 +53,7 @@ export function WelcomeScreen({ onSubmit }: Props) {
               weight="duotone"
               className="text-zinc-800 dark:text-zinc-200"
             />
-          </motion.div>
+          </m.div>
           <h1 className="text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
             dot life
           </h1>
@@ -63,7 +63,7 @@ export function WelcomeScreen({ onSubmit }: Props) {
         </div>
 
         {/* Birth date form */}
-        <motion.div
+        <m.div
           initial={false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.25 }}
@@ -93,18 +93,18 @@ export function WelcomeScreen({ onSubmit }: Props) {
               {t.welcomeStart}
             </button>
           </div>
-        </motion.div>
+        </m.div>
 
         {/* Footer hint */}
-        <motion.p
+        <m.p
           initial={false}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.5, delay: 0.5 }}
           className="text-xs text-zinc-400 dark:text-zinc-500"
         >
           {t.welcomeFooter}
-        </motion.p>
-      </motion.div>
+        </m.p>
+      </m.div>
     </div>
   );
 }

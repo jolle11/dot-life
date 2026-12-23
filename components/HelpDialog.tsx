@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "@phosphor-icons/react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { useT } from "@/lib/i18n";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 
@@ -15,7 +15,7 @@ function HelpDialogContent({ onClose }: { onClose: () => void }) {
   const trapRef = useFocusTrap<HTMLDivElement>();
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -23,7 +23,7 @@ function HelpDialogContent({ onClose }: { onClose: () => void }) {
       role="presentation"
       onClick={onClose}
     >
-      <motion.div
+      <m.div
         ref={trapRef}
         role="dialog"
         aria-modal="true"
@@ -62,8 +62,8 @@ function HelpDialogContent({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 

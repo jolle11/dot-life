@@ -10,8 +10,8 @@ import {
   List,
   UploadSimple,
 } from "@phosphor-icons/react";
-import { AnimatePresence, motion } from "framer-motion";
-import { toPng } from "html-to-image";
+import { AnimatePresence, domAnimation, LazyMotion, m } from "framer-motion";
+import dynamic from "next/dynamic";
 import {
   type ChangeEvent,
   useCallback,
@@ -21,15 +21,12 @@ import {
 } from "react";
 import { DotGrid } from "@/components/DotGrid";
 import { Footer } from "@/components/Footer";
-import { HelpDialog } from "@/components/HelpDialog";
 import { LocalePicker } from "@/components/LocalePicker";
 import { MilestoneEditor } from "@/components/MilestoneEditor";
 import { QuickMilestone } from "@/components/QuickMilestone";
 import { SeoContent } from "@/components/SeoContent";
-import { SettingsDrawer } from "@/components/SettingsDrawer";
 import { StatsPanel } from "@/components/StatsPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { WelcomeScreen } from "@/components/WelcomeScreen";
 import { parseLocalDate } from "@/lib/calculations";
 import {
   getDateLocale,
@@ -56,6 +53,18 @@ interface Props {
 
 type ThemePreference = "light" | "dark" | "system";
 type ToastTone = "error" | "success";
+
+const HelpDialog = dynamic(
+  () => import("@/components/HelpDialog").then((mod) => mod.HelpDialog),
+  { ssr: false },
+);
+const SettingsDrawer = dynamic(
+  () => import("@/components/SettingsDrawer").then((mod) => mod.SettingsDrawer),
+  { ssr: false },
+);
+const WelcomeScreen = dynamic(() =>
+  import("@/components/WelcomeScreen").then((mod) => mod.WelcomeScreen),
+);
 
 function getStoredThemePreference(): ThemePreference {
   const theme = localStorage.getItem(THEME_STORAGE_KEY);
@@ -103,6 +112,12 @@ export function HomeClient({
   );
   const [locale, setLocale] = useState<Locale>("es");
   const [showHelp, setShowHelp] = useState(false);
+  // Lazily mount the dialogs on first open, then keep them mounted so their
+  // AnimatePresence can still play exit animations.
+  const [helpMounted, setHelpMounted] = useState(false);
+  const [controlsMounted, setControlsMounted] = useState(false);
+  if (showHelp && !helpMounted) setHelpMounted(true);
+  if (showControls && !controlsMounted) setControlsMounted(true);
   const [showMilestones, setShowMilestones] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
@@ -266,6 +281,7 @@ export function HomeClient({
       requestAnimationFrame(() => requestAnimationFrame(r)),
     );
     try {
+      const { toPng } = await import("html-to-image");
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
       const dataUrl = await toPng(gridRef.current, {
         backgroundColor: document.documentElement.classList.contains("dark")
@@ -400,233 +416,239 @@ export function HomeClient({
 
   if (!config.birthDate) {
     return (
-      <I18nProvider value={t}>
-        <div className="bg-white dark:bg-zinc-900">
-          <WelcomeScreen onSubmit={(birthDate) => update({ birthDate })} />
-          {showSeoContent && (
-            <main className="mx-auto max-w-6xl px-4 pb-12">
-              <SeoContent locale={locale} />
-            </main>
-          )}
-          <Footer />
-        </div>
-      </I18nProvider>
+      <LazyMotion features={domAnimation} strict>
+        <I18nProvider value={t}>
+          <div className="bg-white dark:bg-zinc-900">
+            <WelcomeScreen onSubmit={(birthDate) => update({ birthDate })} />
+            {showSeoContent && (
+              <main className="mx-auto max-w-6xl px-4 pb-12">
+                <SeoContent locale={locale} />
+              </main>
+            )}
+            <Footer />
+          </div>
+        </I18nProvider>
+      </LazyMotion>
     );
   }
 
   const birthDate = parseLocalDate(config.birthDate);
 
   return (
-    <I18nProvider value={t}>
-      <div className="min-h-screen bg-white dark:bg-zinc-900">
-        <input
-          ref={importInputRef}
-          type="file"
-          accept="application/json,.json"
-          onChange={importData}
-          className="hidden"
-        />
+    <LazyMotion features={domAnimation} strict>
+      <I18nProvider value={t}>
+        <div className="min-h-screen bg-white dark:bg-zinc-900">
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={importData}
+            className="hidden"
+          />
 
-        {/* Header */}
-        <header className="sticky top-0 z-40 border-b border-zinc-100 bg-white/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-2">
-              <CirclesFour
-                size={24}
-                weight="duotone"
-                className="text-zinc-800 dark:text-zinc-200"
-              />
-              <h1 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-                dot life
-              </h1>
-            </div>
-            <div className="flex items-center gap-2">
-              {!isShared && (
+          {/* Header */}
+          <header className="sticky top-0 z-40 border-b border-zinc-100 bg-white/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
+            <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+              <div className="flex items-center gap-2">
+                <CirclesFour
+                  size={24}
+                  weight="duotone"
+                  className="text-zinc-800 dark:text-zinc-200"
+                />
+                <h1 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+                  dot life
+                </h1>
+              </div>
+              <div className="flex items-center gap-2">
+                {!isShared && (
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className="rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    aria-label={t.shareLink}
+                  >
+                    {linkCopied ? (
+                      <Check size={18} className="text-emerald-500" />
+                    ) : (
+                      <LinkSimple size={18} />
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleShare}
-                  className="rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                  aria-label={t.shareLink}
+                  onClick={exportChart}
+                  disabled={exporting}
+                  className="hidden sm:inline-flex rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  aria-label={t.exportChart}
                 >
-                  {linkCopied ? (
-                    <Check size={18} className="text-emerald-500" />
+                  {exporting ? (
+                    <div className="h-[18px] w-[18px] animate-spin rounded-full border-2 border-current border-t-transparent" />
                   ) : (
-                    <LinkSimple size={18} />
+                    <Export size={18} />
                   )}
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={exportChart}
-                disabled={exporting}
-                className="hidden sm:inline-flex rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                aria-label={t.exportChart}
-              >
-                {exporting ? (
-                  <div className="h-[18px] w-[18px] animate-spin rounded-full border-2 border-current border-t-transparent" />
-                ) : (
-                  <Export size={18} />
+                {!isShared && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => importInputRef.current?.click()}
+                      className="hidden md:inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    >
+                      <UploadSimple size={18} />
+                      {t.importData}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exportData}
+                      className="hidden md:inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    >
+                      <DownloadSimple size={18} />
+                      {t.exportData}
+                    </button>
+                  </>
                 )}
-              </button>
-              {!isShared && (
-                <>
+                <LocalePicker value={locale} onChange={setLocale} />
+                <ThemeToggle />
+                {!isShared && (
                   <button
                     type="button"
-                    onClick={() => importInputRef.current?.click()}
-                    className="hidden md:inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    onClick={() => setShowControls(!showControls)}
+                    className="rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    aria-label={t.settings}
                   >
-                    <UploadSimple size={18} />
-                    {t.importData}
+                    <List size={18} />
                   </button>
-                  <button
-                    type="button"
-                    onClick={exportData}
-                    className="hidden md:inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                  >
-                    <DownloadSimple size={18} />
-                    {t.exportData}
-                  </button>
-                </>
-              )}
-              <LocalePicker value={locale} onChange={setLocale} />
-              <ThemeToggle />
-              {!isShared && (
+                )}
+              </div>
+            </div>
+          </header>
+
+          <main className="mx-auto max-w-6xl px-4 py-6">
+            {/* Shared view banner */}
+            {isShared && (
+              <div className="mb-6 flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-800/50">
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  {t.sharedView}
+                </p>
+                <a
+                  href="/"
+                  className="text-sm font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
+                >
+                  {t.welcomeStart}
+                </a>
+              </div>
+            )}
+
+            {/* Stats */}
+            {!isShared && (
+              <div className="mb-3">
+                <StatsPanel
+                  birthDate={birthDate}
+                  lifeExpectancy={config.lifeExpectancy}
+                  locale={locale}
+                />
+              </div>
+            )}
+
+            {/* Milestones */}
+            {!isShared && (
+              <div className="mb-3 rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden">
                 <button
                   type="button"
-                  onClick={() => setShowControls(!showControls)}
-                  className="rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                  aria-label={t.settings}
+                  onClick={() => setShowMilestones((v) => !v)}
+                  className="flex w-full items-center justify-between p-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                 >
-                  <List size={18} />
+                  <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+                    {t.milestones} ({config.milestones.length})
+                  </span>
+                  <CaretDown
+                    size={16}
+                    className={`text-zinc-400 transition-transform duration-200 ${showMilestones ? "rotate-180" : ""}`}
+                  />
                 </button>
-              )}
-            </div>
-          </div>
-        </header>
+                {showMilestones && (
+                  <div className="border-t border-zinc-200 dark:border-zinc-700 p-4">
+                    <MilestoneEditor
+                      milestones={config.milestones}
+                      onChange={(milestones) => update({ milestones })}
+                      birthDate={config.birthDate}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
-        <main className="mx-auto max-w-6xl px-4 py-6">
-          {/* Shared view banner */}
-          {isShared && (
-            <div className="mb-6 flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-800/50">
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                {t.sharedView}
-              </p>
-              <a
-                href="/"
-                className="text-sm font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
-              >
-                {t.welcomeStart}
-              </a>
-            </div>
-          )}
-
-          {/* Stats */}
-          {!isShared && (
-            <div className="mb-3">
-              <StatsPanel
+            {/* Dot Grid */}
+            <div
+              ref={gridRef}
+              className="rounded-xl border border-zinc-200 p-4 sm:p-6 dark:border-zinc-700"
+            >
+              <DotGrid
                 birthDate={birthDate}
                 lifeExpectancy={config.lifeExpectancy}
-                locale={locale}
+                viewMode={config.viewMode}
+                milestones={config.milestones}
+                dotShape={config.dotShape ?? "circle"}
+                onDotClick={
+                  isShared ? undefined : (date) => setQuickMilestoneDate(date)
+                }
+                dateLocale={dateLocale}
+                clearHoverRef={clearGridHoverRef}
               />
             </div>
-          )}
 
-          {/* Milestones */}
-          {!isShared && (
-            <div className="mb-3 rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setShowMilestones((v) => !v)}
-                className="flex w-full items-center justify-between p-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-              >
-                <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-                  {t.milestones} ({config.milestones.length})
-                </span>
-                <CaretDown
-                  size={16}
-                  className={`text-zinc-400 transition-transform duration-200 ${showMilestones ? "rotate-180" : ""}`}
-                />
-              </button>
-              {showMilestones && (
-                <div className="border-t border-zinc-200 dark:border-zinc-700 p-4">
-                  <MilestoneEditor
-                    milestones={config.milestones}
-                    onChange={(milestones) => update({ milestones })}
-                    birthDate={config.birthDate}
-                  />
-                </div>
-              )}
-            </div>
-          )}
+            {showSeoContent && <SeoContent locale={locale} />}
+          </main>
 
-          {/* Dot Grid */}
-          <div
-            ref={gridRef}
-            className="rounded-xl border border-zinc-200 p-4 sm:p-6 dark:border-zinc-700"
-          >
-            <DotGrid
-              birthDate={birthDate}
-              lifeExpectancy={config.lifeExpectancy}
-              viewMode={config.viewMode}
-              milestones={config.milestones}
-              dotShape={config.dotShape ?? "circle"}
-              onDotClick={
-                isShared ? undefined : (date) => setQuickMilestoneDate(date)
-              }
-              dateLocale={dateLocale}
-              clearHoverRef={clearGridHoverRef}
+          {!isShared && controlsMounted && (
+            <SettingsDrawer
+              open={showControls}
+              onClose={() => setShowControls(false)}
+              config={config}
+              onUpdate={update}
+              onShowHelp={() => setShowHelp(true)}
             />
-          </div>
-
-          {showSeoContent && <SeoContent locale={locale} />}
-        </main>
-
-        {!isShared && (
-          <SettingsDrawer
-            open={showControls}
-            onClose={() => setShowControls(false)}
-            config={config}
-            onUpdate={update}
-            onShowHelp={() => setShowHelp(true)}
-          />
-        )}
-
-        <HelpDialog open={showHelp} onClose={() => setShowHelp(false)} />
-
-        {!isShared && quickMilestoneDate && (
-          <QuickMilestone
-            date={quickMilestoneDate}
-            existingMilestones={config.milestones}
-            onSave={(milestone: Milestone) => {
-              update({ milestones: [...config.milestones, milestone] });
-              setQuickMilestoneDate(null);
-            }}
-            onCancel={() => setQuickMilestoneDate(null)}
-            dateLocale={dateLocale}
-          />
-        )}
-
-        {/* Footer */}
-        <Footer />
-
-        {/* Error toast */}
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 20 }}
-              className={`fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm shadow-lg ${
-                toast.tone === "success"
-                  ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                  : "border border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
-              }`}
-            >
-              {toast.message}
-            </motion.div>
           )}
-        </AnimatePresence>
-      </div>
-    </I18nProvider>
+
+          {helpMounted && (
+            <HelpDialog open={showHelp} onClose={() => setShowHelp(false)} />
+          )}
+
+          {!isShared && quickMilestoneDate && (
+            <QuickMilestone
+              date={quickMilestoneDate}
+              existingMilestones={config.milestones}
+              onSave={(milestone: Milestone) => {
+                update({ milestones: [...config.milestones, milestone] });
+                setQuickMilestoneDate(null);
+              }}
+              onCancel={() => setQuickMilestoneDate(null)}
+              dateLocale={dateLocale}
+            />
+          )}
+
+          {/* Footer */}
+          <Footer />
+
+          {/* Error toast */}
+          <AnimatePresence>
+            {toast && (
+              <m.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20 }}
+                className={`fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm shadow-lg ${
+                  toast.tone === "success"
+                    ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                    : "border border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
+                }`}
+              >
+                {toast.message}
+              </m.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </I18nProvider>
+    </LazyMotion>
   );
 }
