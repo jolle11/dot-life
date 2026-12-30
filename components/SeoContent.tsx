@@ -9,7 +9,6 @@ interface FaqItem {
 }
 
 interface SeoCopy {
-  label: string;
   introTitle: string;
   introBody: string;
   benefitsTitle: string;
@@ -21,7 +20,6 @@ interface SeoCopy {
 
 const seoCopy: Record<Locale, SeoCopy> = {
   es: {
-    label: "Calendario de vida",
     introTitle:
       "Un calendario de vida interactivo para visualizar tu vida en semanas, meses o años",
     introBody:
@@ -54,7 +52,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Visualiza cuánto tiempo has vivido y cuánto te queda. Cada punto es una semana, un mes o un año de tu vida. Añade hitos y comparte tu cuadrícula.",
   },
   ca: {
-    label: "Calendari de vida",
     introTitle:
       "Un calendari de vida interactiu per visualitzar la teva vida en setmanes, mesos o anys",
     introBody:
@@ -87,7 +84,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Visualitza quant temps has viscut i quant et queda. Cada punt és una setmana, un mes o un any de la teva vida. Afegeix fites i comparteix la teva graella.",
   },
   en: {
-    label: "Life Calendar",
     introTitle:
       "An interactive life calendar to visualize your life in weeks, months, or years",
     introBody:
@@ -120,7 +116,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Visualize how much of your life you have lived and how much is left. Each dot is a week, a month, or a year of your life. Add milestones and share your grid.",
   },
   fr: {
-    label: "Calendrier de vie",
     introTitle:
       "Un calendrier de vie interactif pour visualiser votre vie en semaines, mois ou années",
     introBody:
@@ -153,7 +148,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Visualisez le temps déjà vécu et celui qu'il vous reste. Chaque point représente une semaine, un mois ou une année de votre vie. Ajoutez des moments marquants et partagez votre grille.",
   },
   de: {
-    label: "Lebenskalender",
     introTitle:
       "Ein interaktiver Lebenskalender, um dein Leben in Wochen, Monaten oder Jahren zu visualisieren",
     introBody:
@@ -186,7 +180,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Visualisiere, wie viel Lebenszeit du bereits gelebt hast und wie viel noch bleibt. Jeder Punkt steht für eine Woche, einen Monat oder ein Jahr deines Lebens. Füge Meilensteine hinzu und teile dein Raster.",
   },
   pt: {
-    label: "Calendário de vida",
     introTitle:
       "Um calendário de vida interativo para visualizar sua vida em semanas, meses ou anos",
     introBody:
@@ -219,7 +212,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Visualize quanto da sua vida você já viveu e quanto ainda resta. Cada ponto representa uma semana, um mês ou um ano da sua vida. Adicione marcos e compartilhe sua grade.",
   },
   it: {
-    label: "Calendario della vita",
     introTitle:
       "Un calendario della vita interattivo per visualizzare la tua vita in settimane, mesi o anni",
     introBody:
@@ -252,7 +244,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Visualizza quanto tempo della tua vita hai già vissuto e quanto ne resta. Ogni punto rappresenta una settimana, un mese o un anno della tua vita. Aggiungi traguardi e condividi la tua griglia.",
   },
   nl: {
-    label: "Levenskalender",
     introTitle:
       "Een interactieve levenskalender om je leven in weken, maanden of jaren te visualiseren",
     introBody:
@@ -285,7 +276,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Zie hoeveel tijd je hebt geleefd en hoeveel je nog over hebt. Elke stip is een week, een maand of een jaar van je leven. Voeg mijlpalen toe en deel je raster.",
   },
   gl: {
-    label: "Calendario de vida",
     introTitle:
       "Un calendario de vida interactivo para visualizar a túa vida en semanas, meses ou anos",
     introBody:
@@ -318,7 +308,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Visualiza canto tempo viviches e canto che queda. Cada punto é unha semana, un mes ou un ano da túa vida. Engade fitos e comparte a túa cuadrícula.",
   },
   eu: {
-    label: "Bizitzaren egutegia",
     introTitle:
       "Bizitzaren egutegi interaktibo bat zure bizitza asteka, hilabeteka edo urteka ikusteko",
     introBody:
@@ -351,7 +340,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "Ikusi zenbat denbora bizi izan duzun eta zenbat geratzen zaizun. Puntu bakoitza zure bizitzako aste, hilabete edo urte bat da. Gehitu mugarriak eta partekatu zure sareta.",
   },
   ja: {
-    label: "Life Calendar",
     introTitle:
       "人生を週、月、年で可視化するインタラクティブなライフカレンダー",
     introBody:
@@ -384,7 +372,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "人生のうちどれだけ生きてきたか、あとどれくらい残っているかを可視化します。各ドットは 1 週間、1 か月、または 1 年を表します。マイルストーンを追加してグリッドを共有できます。",
   },
   ko: {
-    label: "Life Calendar",
     introTitle: "삶을 주, 월, 연 단위로 시각화하는 인터랙티브 라이프 캘린더",
     introBody:
       "dot life는 시간을 더 구체적으로 볼 수 있게 해줍니다. 삶을 추상적인 숫자로 생각하는 대신 각 점이 실제 시간 단위를 나타내어 삶의 단계, 결정, 중요한 순간을 더 잘 이해하게 도와줍니다.",
@@ -416,7 +403,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "지금까지 살아온 시간과 앞으로 남은 시간을 시각화합니다. 각 점은 삶의 1주, 1개월 또는 1년을 나타냅니다. 이정표를 추가하고 그리드를 공유할 수 있습니다.",
   },
   zh: {
-    label: "Life Calendar",
     introTitle: "一个用周、月或年可视化人生的交互式生命日历",
     introBody:
       "dot life 帮助你更具体地看待时间。你不再把人生当作一个抽象数字，而是把每一个点都视为真实的时间单位，从而更清楚地理解自己的阶段、决定和重要里程碑。",
@@ -447,7 +433,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "可视化你已经度过了多少人生，以及还剩下多少。每一个点代表你生命中的一周、一个月或一年。你可以添加里程碑并分享你的网格。",
   },
   ar: {
-    label: "Life Calendar",
     introTitle: "تقويم حياة تفاعلي لعرض حياتك على شكل أسابيع أو أشهر أو سنوات",
     introBody:
       "يساعدك dot life على رؤية الوقت بشكل ملموس. بدلا من التفكير في حياتك كرقم مجرد، تمثل كل نقطة وحدة زمنية حقيقية وتساعدك على فهم مراحل حياتك وقراراتك ومحطاتك المهمة بشكل اوضح.",
@@ -479,7 +464,6 @@ const seoCopy: Record<Locale, SeoCopy> = {
       "اعرض بصريا كم عشت من حياتك وكم بقي منها. كل نقطة تمثل اسبوعا او شهرا او سنة من حياتك. اضف المحطات المهمة وشارك الشبكة.",
   },
   hi: {
-    label: "Life Calendar",
     introTitle:
       "आपकी ज़िंदगी को हफ्तों, महीनों या वर्षों में दिखाने वाला एक इंटरैक्टिव लाइफ कैलेंडर",
     introBody:
@@ -540,69 +524,44 @@ export function SeoContent({ locale }: Props) {
     inLanguage: locale,
   };
 
+  const heading = "text-2xl font-semibold text-zinc-900 dark:text-zinc-100";
+  const body = "text-base leading-relaxed text-zinc-600 dark:text-zinc-400";
+
   return (
-    <section className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800">
+    <div className="grid gap-12 pt-10 lg:grid-cols-2">
       <script type="application/ld+json">
         {JSON.stringify([websiteJsonLd, faqJsonLd])}
       </script>
 
-      <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="space-y-8">
-          <section aria-labelledby="seo-intro">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
-              {copy.label}
-            </p>
-            <h2
-              id="seo-intro"
-              className="max-w-3xl text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100"
-            >
-              {copy.introTitle}
-            </h2>
-            <p className="mt-4 max-w-3xl text-base leading-7 text-zinc-600 dark:text-zinc-300">
-              {copy.introBody}
-            </p>
-          </section>
+      <div className="space-y-10">
+        <section>
+          <h2 className={heading}>{copy.introTitle}</h2>
+          <p className={`mt-4 ${body}`}>{copy.introBody}</p>
+        </section>
 
-          <section aria-labelledby="seo-benefits">
-            <h2
-              id="seo-benefits"
-              className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100"
-            >
-              {copy.benefitsTitle}
-            </h2>
-            <div className="mt-4 grid gap-4 md:grid-cols-3">
-              {copy.benefits.map((benefit) => (
-                <article
-                  key={benefit}
-                  className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-5 dark:border-zinc-800 dark:bg-zinc-900/40"
-                >
-                  <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-300">
-                    {benefit}
-                  </p>
-                </article>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <aside className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-6 dark:border-zinc-800 dark:bg-zinc-900/40">
-          <h2 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-            {copy.faqTitle}
-          </h2>
-          <div className="mt-5 space-y-5">
-            {copy.faqItems.map((item) => (
-              <article key={item.question}>
-                <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                  {item.question}
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">
-                  {item.answer}
-                </p>
-              </article>
+        <section>
+          <h2 className={heading}>{copy.benefitsTitle}</h2>
+          <ul className={`mt-4 space-y-3 ${body}`}>
+            {copy.benefits.map((benefit) => (
+              <li key={benefit}>{benefit}</li>
             ))}
-          </div>
-        </aside>
+          </ul>
+        </section>
       </div>
-    </section>
+
+      <section>
+        <h2 className={heading}>{copy.faqTitle}</h2>
+        <div className="mt-4 space-y-6">
+          {copy.faqItems.map((item) => (
+            <article key={item.question}>
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                {item.question}
+              </h3>
+              <p className={`mt-1 ${body}`}>{item.answer}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }

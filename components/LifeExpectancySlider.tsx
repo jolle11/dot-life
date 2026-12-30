@@ -1,41 +1,39 @@
 "use client";
 
-import { HeartHalf } from "@phosphor-icons/react";
+import { labelClass } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
 interface Props {
   value: number;
   onChange: (value: number) => void;
+  dateLocale: string;
 }
 
-export function LifeExpectancySlider({ value, onChange }: Props) {
+export function LifeExpectancySlider({ value, onChange, dateLocale }: Props) {
   const t = useT();
+  const formatted = new Intl.NumberFormat(dateLocale, {
+    style: "unit",
+    unit: "year",
+    unitDisplay: "long",
+  }).format(value);
 
   return (
-    <div className="flex flex-col gap-2">
-      <label
-        htmlFor="expectancy"
-        className="flex items-center gap-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400"
-      >
-        <HeartHalf size={16} />
-        {t.lifeExpectancy}{" "}
-        <span className="text-zinc-900 dark:text-zinc-100">
-          {value} {t.years}
+    <label className={`flex flex-col gap-2 ${labelClass}`}>
+      <span className="flex justify-between gap-4">
+        {t.lifeExpectancy}
+        <span className="tabular-nums text-zinc-900 dark:text-zinc-100">
+          {formatted}
         </span>
-      </label>
+      </span>
       <input
-        id="expectancy"
         type="range"
         min={50}
         max={120}
         value={value}
+        aria-valuetext={formatted}
         onChange={(e) => onChange(Number(e.target.value))}
         className="w-full accent-zinc-900 dark:accent-zinc-100"
       />
-      <div className="flex justify-between text-xs text-zinc-400">
-        <span>50</span>
-        <span>120</span>
-      </div>
-    </div>
+    </label>
   );
 }

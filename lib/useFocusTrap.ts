@@ -18,7 +18,9 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>() {
       'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
     const focusFirst = () => {
-      const first = container.querySelector<HTMLElement>(focusableSelector);
+      const first =
+        container.querySelector<HTMLElement>("[data-autofocus]") ??
+        container.querySelector<HTMLElement>(focusableSelector);
       first?.focus();
     };
 

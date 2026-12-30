@@ -54,7 +54,8 @@ const DATE_LOCALES: Record<Locale, string> = {
   ja: "ja-JP",
   ko: "ko-KR",
   zh: "zh-CN",
-  ar: "ar-SA",
+  // Latin digits and Gregorian dates, so every number on screen matches.
+  ar: "ar-u-ca-gregory-nu-latn",
   hi: "hi-IN",
 };
 
@@ -62,8 +63,8 @@ export function getDateLocale(locale: Locale): string {
   return DATE_LOCALES[locale];
 }
 
-export function getNumberLocale(locale: Locale): string {
-  return DATE_LOCALES[locale];
+export function getDirection(locale: Locale): "ltr" | "rtl" {
+  return locale === "ar" ? "rtl" : "ltr";
 }
 
 const I18nContext = createContext<Translations>(es);

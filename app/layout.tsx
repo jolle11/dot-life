@@ -1,16 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Figtree } from "next/font/google";
 import Script from "next/script";
+import { initScript } from "@/lib/initScript";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
 });
 
@@ -101,15 +97,15 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static string, must run before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: initScript }} />
         <script
           defer
           src="https://umamis.up.railway.app/script.js"
           data-website-id="cfa6c1cf-c615-48b1-8f66-eba306c63a7d"
         />
       </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
-      >
+      <body className={`${figtree.variable} font-sans antialiased`}>
         <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
         {children}
         <Script

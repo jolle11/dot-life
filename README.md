@@ -22,7 +22,8 @@ No es una herramienta médica ni una calculadora demográfica. La esperanza de v
 - Selector de forma de punto: `circle`, `square`, `diamond`.
 - Hitos puntuales o por rango de fechas.
 - Panel de estadísticas con métricas básicas y métricas "fun stats".
-- Exportación de la cuadrícula a PNG.
+- La vista elegida se refleja en la URL (`?view=months`).
+- Descarga de la cuadrícula en PNG.
 - Exportación e importación de datos en JSON (copia de seguridad o migración entre navegadores).
 - Enlace compartible en modo solo lectura.
 - Tema claro/oscuro con preferencia del sistema.
@@ -123,10 +124,13 @@ public/        Assets estáticos
 
 Piezas importantes:
 
+- `components/ui.tsx` y `components/Dialog.tsx`: botones, campos, selector segmentado y modal comunes.
 - `components/HomeClient.tsx`: orquestación principal de estado, carga local, tema, idioma, export y share.
 - `components/DotGrid.tsx`: renderizado de la cuadrícula y lógica visual de puntos e hitos.
 - `components/StatsPanel.tsx`: métricas de vida vivida/restante.
+- `components/MilestoneList.tsx` y `components/MilestoneDialog.tsx`: lista de hitos y diálogo para crearlos o editarlos.
 - `components/SettingsDrawer.tsx`: configuración principal.
+- `lib/initScript.ts`: aplica el tema y evita el parpadeo de la bienvenida antes de hidratar.
 - `lib/storage.ts`: persistencia local y validación/normalización de datos importados.
 - `lib/share.ts`: serialización/deserialización del modo compartido.
 - `lib/calculations.ts`: cálculos de fechas, unidades y estadísticas.
@@ -144,7 +148,7 @@ Eso permite compartir una versión fiel de la cuadrícula sin necesidad de persi
 
 ## Exportar e importar datos
 
-Desde el menú de la app puedes descargar un archivo `dot-life-data-YYYY-MM-DD.json` con este formato:
+Desde Ajustes puedes guardar una copia, un archivo `dot-life-data-YYYY-MM-DD.json` con este formato:
 
 ```json
 {

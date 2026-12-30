@@ -6,11 +6,7 @@ export type ColorKey =
   | "colorYellow"
   | "colorGreen"
   | "colorTeal"
-  | "colorBlue"
-  | "colorIndigo"
-  | "colorViolet"
   | "colorPink"
-  | "colorCherry"
   | "colorGray"
   | "colorSky";
 
@@ -19,17 +15,14 @@ export interface MilestoneColor {
   nameKey: ColorKey;
 }
 
+// Blues and violets are left out: indigo is reserved for today.
 export const MILESTONE_COLORS: MilestoneColor[] = [
   { value: "#ef4444", nameKey: "colorRed" },
   { value: "#f97316", nameKey: "colorOrange" },
   { value: "#eab308", nameKey: "colorYellow" },
   { value: "#22c55e", nameKey: "colorGreen" },
   { value: "#14b8a6", nameKey: "colorTeal" },
-  { value: "#3b82f6", nameKey: "colorBlue" },
-  { value: "#6366f1", nameKey: "colorIndigo" },
-  { value: "#8b5cf6", nameKey: "colorViolet" },
   { value: "#ec4899", nameKey: "colorPink" },
-  { value: "#f43f5e", nameKey: "colorCherry" },
   { value: "#78716c", nameKey: "colorGray" },
   { value: "#0ea5e9", nameKey: "colorSky" },
 ];

@@ -20,12 +20,12 @@ export interface Translations {
   welcomeDescription: string;
   welcomeQuestion: string;
   welcomeStart: string;
+  createMine: string;
   welcomeFooter: string;
 
   // Settings
   birthDate: string;
   lifeExpectancy: string;
-  years: string;
   view: string;
   weeks: string;
   months: string;
@@ -38,32 +38,28 @@ export interface Translations {
   weeksRemaining: string;
   lifeLived: string;
   nextBirthday: string;
-  timeLived: string;
-  timeRemaining: string;
-  daysUnit: string;
 
   // DotGrid
-  eachRowYear: (cols: number) => string;
-  eachRowYearMonths: (cols: number) => string;
-  eachRowDecade: (cols: number) => string;
+  eachRowYear: string;
+  eachRowDecade: string;
   weekLabel: string;
-  monthLabel: string;
-  yearLabel: string;
   lived: string;
   toLive: string;
   today: string;
-  dotLived: string;
-  dotFuture: string;
-  dotToday: string;
   gridLabel: string;
 
   // Milestones
   milestones: string;
   addMilestone: string;
+  deleteMilestone: string;
+  cancel: string;
+  close: string;
   saveMilestone: string;
   newMilestone: string;
   milestonePlaceholder: string;
-  dateRange: string;
+  startDate: string;
+  endDate: string;
+  addEndDate: string;
   noMilestones: string;
 
   // Dot shape
@@ -90,13 +86,13 @@ export interface Translations {
   exportData: string;
   exportDataError: string;
   importData: string;
-  importDataSuccess: string;
   importDataError: string;
   shareLink: string;
   shareLinkError: string;
   linkCopied: string;
   sharedView: string;
-  toggleTheme: string;
+  language: string;
+  theme: string;
   themeSystem: string;
   themeLight: string;
   themeDark: string;
@@ -111,11 +107,7 @@ export interface Translations {
   colorYellow: string;
   colorGreen: string;
   colorTeal: string;
-  colorBlue: string;
-  colorIndigo: string;
-  colorViolet: string;
   colorPink: string;
-  colorCherry: string;
   colorGray: string;
   colorSky: string;
 

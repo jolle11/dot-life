@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarBlank } from "@phosphor-icons/react";
+import { useState } from "react";
+import { inputClass, labelClass } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { useTodayDateInputMax } from "@/lib/useTodayDateInputMax";
 
@@ -12,29 +13,27 @@ interface Props {
 export function BirthDateInput({ value, onChange }: Props) {
   const t = useT();
   const today = useTodayDateInputMax();
+  // Date inputs report "" and years like 0019 while being typed into. Keep
+  // those here so a half-typed date never reaches the saved config.
+  const [draft, setDraft] = useState(value);
 
   return (
-    <div className="flex w-full flex-col gap-2">
-      <label
-        htmlFor="birthdate"
-        className="text-sm font-medium text-zinc-500 dark:text-zinc-400"
-      >
-        {t.birthDate}
-      </label>
-      <div className="relative w-full min-w-0">
-        <CalendarBlank
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-400"
-          size={18}
-        />
-        <input
-          id="birthdate"
-          type="date"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full min-w-0 rounded-lg border border-zinc-200 bg-white py-2.5 pr-4 pl-10 text-sm text-zinc-900 transition-colors focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-zinc-500 [appearance:none] [-webkit-appearance:none] [box-sizing:border-box]"
-          max={today}
-        />
-      </div>
-    </div>
+    <label className={`flex flex-col gap-2 ${labelClass}`}>
+      {t.birthDate}
+      <input
+        type="date"
+        value={draft}
+        min="1900-01-01"
+        max={today}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (e.target.value && e.target.validity.valid) {
+            onChange(e.target.value);
+          }
+        }}
+        onBlur={() => setDraft(value)}
+        className={inputClass}
+      />
+    </label>
   );
 }

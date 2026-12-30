@@ -1,11 +1,10 @@
 "use client";
 
 import {
-  type MutableRefObject,
   memo,
   type KeyboardEvent as ReactKeyboardEvent,
-  useCallback,
-  useEffect,
+  type SyntheticEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -13,9 +12,11 @@ import {
 import {
   addUnits,
   formatDate,
+  formatDateRange,
+  formatLocalDateISO,
+  getCellStart,
+  getColumnInYear,
   getColumnsForMode,
-  getTotalUnits,
-  getUnitsBetween,
   parseLocalDate,
 } from "@/lib/calculations";
 import { useT } from "@/lib/i18n";
@@ -28,56 +29,100 @@ interface Props {
   milestones: Milestone[];
   dotShape?: DotShape;
   onDotClick?: (date: Date) => void;
-  dateLocale?: string;
-  /** Ref that the parent can call to clear the hovered tooltip (e.g. before export) */
-  clearHoverRef?: MutableRefObject<(() => void) | null>;
+  dateLocale: string;
+  /** List milestones under the grid when nothing else on screen names them. */
+  showMilestoneLegend?: boolean;
+  /** Suppresses the tooltip, e.g. while the grid is exported as an image. */
+  hideTooltip?: boolean;
 }
+
+type DotStatus = "ghost" | "lived" | "today" | "future";
 
 interface DotData {
-  isGhost: boolean;
-  isLived: boolean;
-  isCurrent: boolean;
-  milestones: Milestone[];
+  status: DotStatus;
+  start: Date;
+  end: Date;
+  /** Start of the cell, or the birth date in the cell that contains it. */
   date: Date;
-  startDate: Date;
-  endDate: Date;
-  positionInRow: number;
-  rowLabel: string;
+  row: number;
+  column: number;
+  milestones: Milestone[];
 }
 
-/**
- * Pre-compute a Map<dotIndex, Milestone[]> by intersecting milestone ranges
- * with the rendered dot intervals. The grid is small enough that this stays
- * cheap while keeping the calendar-aligned logic straightforward.
- */
-function buildMilestoneMap(
-  dots: Pick<DotData, "isGhost" | "startDate" | "endDate">[],
+const TODAY_CLASS = "bg-indigo-500 dark:bg-[#7c83ff]";
+
+const STATUS_CLASS: Record<DotStatus, string> = {
+  ghost: "bg-zinc-100 opacity-70 dark:bg-zinc-800/70",
+  lived: "bg-zinc-800 dark:bg-zinc-200",
+  today: TODAY_CLASS,
+  future: "bg-zinc-200 dark:bg-zinc-700",
+};
+
+const SHAPE_CLASS: Record<DotShape, string> = {
+  circle: "h-[78%] w-[78%] rounded-full",
+  square: "h-[78%] w-[78%]",
+  diamond: "h-[62%] w-[62%] rotate-45",
+};
+
+const GRID_WIDTH: Record<ViewMode, string> = {
+  weeks: "w-full",
+  months: "w-full max-w-80",
+  years: "w-full max-w-md",
+};
+
+function buildDots(
+  birthDate: Date,
+  lifeExpectancy: number,
+  viewMode: ViewMode,
   milestones: Milestone[],
-): Map<number, Milestone[]> {
-  if (milestones.length === 0) return new Map();
+  today: Date,
+): DotData[] {
+  const columns = getColumnsForMode(viewMode);
+  const birthYear = birthDate.getFullYear();
+  const total =
+    viewMode === "years" ? lifeExpectancy : (lifeExpectancy + 1) * columns;
+  const edge = viewMode === "years" ? 0 : getColumnInYear(birthDate, viewMode);
 
-  const map = new Map<number, Milestone[]>();
+  const ranges = milestones.map((milestone) => ({
+    milestone,
+    start: parseLocalDate(milestone.date),
+    end: parseLocalDate(milestone.endDate || milestone.date),
+  }));
 
-  for (const m of milestones) {
-    const startDate = parseLocalDate(m.date);
-    const endInclusive = parseLocalDate(m.endDate || m.date);
-    const endExclusive = new Date(endInclusive);
-    endExclusive.setDate(endExclusive.getDate() + 1);
+  return Array.from({ length: total }, (_, i) => {
+    const row = Math.floor(i / columns);
+    const column = i % columns;
+    const cellStart = (offset: number) =>
+      viewMode === "years"
+        ? addUnits(birthDate, i + offset, "years")
+        : getCellStart(birthYear + row, column + offset, viewMode);
+    const start = cellStart(0);
+    const end = cellStart(1);
+    const isGhost =
+      viewMode !== "years" &&
+      ((row === 0 && column < edge) ||
+        (row === lifeExpectancy && column > edge));
 
-    dots.forEach((dot, index) => {
-      if (dot.isGhost) return;
-      if (endExclusive > dot.startDate && startDate < dot.endDate) {
-        const existing = map.get(index);
-        if (existing) {
-          existing.push(m);
-        } else {
-          map.set(index, [m]);
-        }
-      }
-    });
-  }
-
-  return map;
+    return {
+      status: isGhost
+        ? "ghost"
+        : end <= today
+          ? "lived"
+          : start <= today
+            ? "today"
+            : "future",
+      start,
+      end,
+      date: !isGhost && start < birthDate ? birthDate : start,
+      row,
+      column,
+      milestones: isGhost
+        ? []
+        : ranges
+            .filter((r) => r.start < end && r.end >= start)
+            .map((r) => r.milestone),
+    };
+  });
 }
 
 function dotBackground(
@@ -85,159 +130,177 @@ function dotBackground(
 ): React.CSSProperties | undefined {
   if (milestones.length === 0) return undefined;
   if (milestones.length === 1) return { backgroundColor: milestones[0].color };
-  const stops = milestones
-    .map((m, i) => {
-      const start = (i / milestones.length) * 100;
-      const end = ((i + 1) / milestones.length) * 100;
-      return `${m.color} ${start}% ${end}%`;
-    })
-    .join(", ");
-  return { background: `conic-gradient(${stops})` };
+  const share = 100 / milestones.length;
+  const stops = milestones.map(
+    (m, i) => `${m.color} ${i * share}% ${(i + 1) * share}%`,
+  );
+  return { background: `conic-gradient(${stops.join(", ")})` };
 }
 
-function dotShapeStyle(
-  shape: DotShape,
-  sizeClass: string,
-): { className: string } {
-  if (shape === "square") return { className: `${sizeClass} rounded-none` };
-  if (shape === "diamond")
-    return { className: `${sizeClass} rounded-none rotate-45` };
-  return { className: `${sizeClass} rounded-full` };
-}
-
-/** Build an accessible label for a single dot */
-function buildDotAriaLabel(
-  dot: DotData,
-  dateLocale: string,
-  labels: { dotLived: string; dotFuture: string; dotToday: string },
-): string {
-  const dateStr = formatDate(dot.date, dateLocale);
-  if (dot.isGhost) return dateStr;
-  let status: string;
-  if (dot.isCurrent) {
-    status = labels.dotToday;
-  } else if (dot.isLived) {
-    status = labels.dotLived;
-  } else {
-    status = labels.dotFuture;
-  }
-  const milestoneNames = dot.milestones.map((m) => m.label).join(", ");
-  const base = `${dateStr} — ${status}`;
-  return milestoneNames ? `${base} (${milestoneNames})` : base;
-}
-
-const Dot = memo(function Dot({
-  dot,
-  sizeClass,
+/** Every cell. Memoized so hovering only re-renders the tooltip. */
+const Cells = memo(function Cells({
+  dots,
+  labels,
+  columns,
   dotShape,
-  isHovered,
-  isFocused,
-  onMouseEnter,
-  onMouseLeave,
-  onClick,
-  onKeyDown,
-  viewMode,
-  isTopRows,
   dateLocale,
-  weekLabel,
-  monthLabel,
-  ariaLabel,
+  interactive,
+}: {
+  dots: DotData[];
+  labels: string[];
+  columns: number;
+  dotShape: DotShape;
+  dateLocale: string;
+  interactive: boolean;
+}) {
+  const t = useT();
+  const statusLabel = {
+    ghost: "",
+    lived: t.lived,
+    today: t.today,
+    future: t.toLive,
+  };
+  // The one dot reachable with Tab; arrow keys move from there.
+  const entry = Math.max(
+    0,
+    dots.findIndex((dot) => dot.status === "today"),
+  );
+  const dateFormat = new Intl.DateTimeFormat(dateLocale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  return dots.map((dot, i) => {
+    const isGhost = dot.status === "ghost";
+    const isToday = dot.status === "today";
+    const hasMilestones = dot.milestones.length > 0;
+    const cell = (
+      <button
+        key={`${dot.row}-${dot.column}`}
+        type="button"
+        data-index={i}
+        tabIndex={i === entry ? 0 : -1}
+        aria-disabled={isGhost || undefined}
+        aria-label={[
+          dateFormat.format(dot.date),
+          statusLabel[dot.status],
+          ...dot.milestones.map((m) => m.label),
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        className={`flex aspect-square items-center justify-center ${
+          interactive && !isGhost ? "cursor-pointer" : "cursor-default"
+        }`}
+      >
+        <span
+          className={`${SHAPE_CLASS[dotShape]} ${
+            isToday
+              ? hasMilestones
+                ? "scale-125 ring-2 ring-indigo-500 dark:ring-[#7c83ff]"
+                : `scale-125 ${TODAY_CLASS}`
+              : hasMilestones
+                ? ""
+                : STATUS_CLASS[dot.status]
+          }`}
+          style={dotBackground(dot.milestones)}
+        />
+      </button>
+    );
+
+    if (dot.column > 0) return cell;
+    return [
+      <span
+        key={`label-${dot.row}`}
+        aria-hidden="true"
+        className="flex h-0 items-center justify-end self-center pe-2 text-xs tabular-nums text-zinc-600 dark:text-zinc-400"
+      >
+        {(columns === 10 || dot.row % 5 === 0) && labels[dot.row]}
+      </span>,
+      cell,
+    ];
+  });
+});
+
+function Tooltip({
+  dot,
+  anchor,
+  viewMode,
+  dateLocale,
 }: {
   dot: DotData;
-  sizeClass: string;
-  dotShape: DotShape;
-  isHovered: boolean;
-  isFocused: boolean;
-  onMouseEnter: () => void;
-  onMouseLeave: () => void;
-  onClick: () => void;
-  onKeyDown: (e: ReactKeyboardEvent) => void;
+  anchor: HTMLElement;
   viewMode: ViewMode;
-  isTopRows: boolean;
   dateLocale: string;
-  weekLabel: string;
-  monthLabel: string;
-  ariaLabel: string;
 }) {
-  const hasMilestones = dot.milestones.length > 0;
-  const bgStyle = dotBackground(dot.milestones);
-  const shapeInfo = dotShapeStyle(dotShape, sizeClass);
-  const showTooltip = !dot.isGhost && (isHovered || isFocused);
-  const dotClassName = dot.isGhost
-    ? "bg-zinc-100 opacity-70 dark:bg-zinc-800/70"
-    : dot.isCurrent
-      ? hasMilestones
-        ? "ring-2 ring-blue-500 ring-offset-1 ring-offset-white dark:ring-blue-400 dark:ring-offset-zinc-900 dot-today-pulse"
-        : "bg-blue-500 dark:bg-blue-400 dot-today-pulse"
-      : dot.isLived
-        ? hasMilestones
-          ? ""
-          : "bg-zinc-800 dark:bg-zinc-200"
-        : "bg-zinc-200 dark:bg-zinc-700";
+  const t = useT();
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Center on the dot, but never past the edges of the grid.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const parent = el?.offsetParent as HTMLElement | null;
+    if (!el || !parent) return;
+    const center = anchor.offsetLeft + anchor.offsetWidth / 2;
+    const max = parent.clientWidth - el.offsetWidth;
+    const left = Math.max(0, Math.min(max, center - el.offsetWidth / 2));
+    const above = anchor.offsetTop - el.offsetHeight - 8;
+    const top =
+      dot.row < 3 ? anchor.offsetTop + anchor.offsetHeight + 8 : above;
+    el.style.transform = `translate(${left}px, ${top}px)`;
+  }, [anchor, dot]);
 
   return (
-    <button
-      type="button"
-      className="relative appearance-none border-0 bg-transparent p-0 text-left"
-      data-dot-cell="true"
-      aria-label={ariaLabel}
-      aria-disabled={dot.isGhost || undefined}
-      tabIndex={-1}
-      onMouseEnter={dot.isGhost ? undefined : onMouseEnter}
-      onMouseLeave={dot.isGhost ? undefined : onMouseLeave}
-      onClick={dot.isGhost ? undefined : onClick}
-      onKeyDown={onKeyDown}
+    <div
+      ref={ref}
+      role="tooltip"
+      className="pointer-events-none absolute left-0 top-0 z-20 w-max max-w-full rounded-lg bg-zinc-900 px-3 py-2 text-xs text-zinc-300 dark:bg-zinc-100 dark:text-zinc-700"
     >
-      <div
-        className={`${shapeInfo.className} ${dot.isGhost ? "" : "cursor-pointer transition-transform hover:scale-150"} ${dotClassName}`}
-        style={bgStyle}
-      />
-
-      {showTooltip && (
-        <div
-          role="tooltip"
-          className={`absolute ${
-            isTopRows ? "top-full mt-2" : "bottom-full mb-2"
-          } left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900`}
-        >
-          <p className="font-medium">{formatDate(dot.date, dateLocale)}</p>
-          {dot.milestones.map((m) => (
-            <div
-              key={m.id}
-              className="mt-0.5 flex items-center gap-1.5 text-zinc-300 dark:text-zinc-600"
-            >
-              <span
-                className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: m.color }}
-              />
-              <span>{m.label}</span>
-              {m.endDate && (
-                <span className="text-zinc-400 dark:text-zinc-500">
-                  {m.date} — {m.endDate}
-                </span>
-              )}
-            </div>
-          ))}
-          {viewMode !== "years" && (
-            <p className="text-zinc-400 dark:text-zinc-500">
-              {viewMode === "weeks" ? weekLabel : monthLabel}{" "}
-              {dot.positionInRow + 1}
-              {" | "}
-              {dot.rowLabel}
-            </p>
-          )}
-          <div
-            className={`absolute ${
-              isTopRows
-                ? "bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-zinc-900 dark:border-b-zinc-100"
-                : "top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-zinc-900 dark:border-t-zinc-100"
-            }`}
-          />
-        </div>
+      <p className="font-medium text-white dark:text-zinc-900">
+        {formatDate(dot.date, dateLocale)}
+      </p>
+      {viewMode === "weeks" && (
+        <p>
+          {t.weekLabel} {dot.column + 1}
+        </p>
       )}
-    </button>
+      {dot.milestones.map((m) => (
+        <div key={m.id} className="mt-1 flex items-baseline gap-2">
+          <span
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: m.color }}
+          />
+          <div>
+            <p className="text-white dark:text-zinc-900">{m.label}</p>
+            {m.endDate && (
+              <p>{formatDateRange(m.date, m.endDate, dateLocale)}</p>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
   );
-});
+}
+
+function LegendItem({
+  className = "",
+  color,
+  label,
+}: {
+  className?: string;
+  color?: string;
+  label: string;
+}) {
+  return (
+    <li className="flex items-center gap-2">
+      <span
+        className={`h-2.5 w-2.5 shrink-0 rounded-full ${className}`}
+        style={color ? { backgroundColor: color } : undefined}
+      />
+      {label}
+    </li>
+  );
+}
 
 export function DotGrid({
   birthDate,
@@ -246,291 +309,128 @@ export function DotGrid({
   milestones,
   dotShape = "circle",
   onDotClick,
-  dateLocale = "es-ES",
-  clearHoverRef,
+  dateLocale,
+  showMilestoneLegend = false,
+  hideTooltip = false,
 }: Props) {
   const t = useT();
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
-  const gridContainerRef = useRef<HTMLDivElement>(null);
-
-  // Expose a way for the parent to clear the hovered tooltip
-  const clearHover = useCallback(() => {
-    setHoveredIndex(null);
-    setFocusedIndex(null);
-  }, []);
-  useEffect(() => {
-    if (clearHoverRef) clearHoverRef.current = clearHover;
-    return () => {
-      if (clearHoverRef) clearHoverRef.current = null;
-    };
-  }, [clearHoverRef, clearHover]);
-
-  const totalLifeUnits = getTotalUnits(lifeExpectancy, viewMode);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<{
+    index: number;
+    anchor: HTMLElement;
+  } | null>(null);
+  // Plain strings, so a new Date object on each render doesn't rebuild the grid.
+  const [todayKey] = useState(() => formatLocalDateISO(new Date()));
+  const birthKey = formatLocalDateISO(birthDate);
   const columns = getColumnsForMode(viewMode);
-  const now = new Date();
 
-  const { gridStartDate, displayTotal, rowLabels } = useMemo(() => {
-    if (viewMode === "years") {
-      const rows = Math.ceil(totalLifeUnits / columns);
-      return {
-        gridStartDate: birthDate,
-        displayTotal: totalLifeUnits,
-        rowLabels: Array.from({ length: rows }, (_, i) => `${i * 10}`),
-      };
-    }
+  const dots = useMemo(
+    () =>
+      buildDots(
+        parseLocalDate(birthKey),
+        lifeExpectancy,
+        viewMode,
+        milestones,
+        parseLocalDate(todayKey),
+      ),
+    [birthKey, lifeExpectancy, viewMode, milestones, todayKey],
+  );
 
-    const startYear = birthDate.getFullYear();
-    const endYear = startYear + lifeExpectancy;
-    const rows = endYear - startYear + 1;
-
-    return {
-      gridStartDate: new Date(startYear, 0, 1),
-      displayTotal: rows * columns,
-      rowLabels: Array.from({ length: rows }, (_, i) => `${startYear + i}`),
-    };
-  }, [birthDate, columns, lifeExpectancy, totalLifeUnits, viewMode]);
-
-  const boundaryPosition = useMemo(() => {
-    if (viewMode === "years") return 0;
-    const yearStart = new Date(birthDate.getFullYear(), 0, 1);
-    return Math.min(
-      columns - 1,
-      Math.max(0, getUnitsBetween(yearStart, birthDate, viewMode)),
+  const labels = useMemo(() => {
+    const birthYear = Number(birthKey.slice(0, 4));
+    return Array.from({ length: Math.ceil(dots.length / columns) }, (_, row) =>
+      String(viewMode === "years" ? row * 10 : birthYear + row),
     );
-  }, [birthDate, columns, viewMode]);
+  }, [birthKey, columns, dots.length, viewMode]);
 
-  const baseDots = useMemo(() => {
-    const lastRowIndex = rowLabels.length - 1;
+  function cellFrom(event: SyntheticEvent) {
+    const anchor = (event.target as Element).closest<HTMLElement>(
+      "[data-index]",
+    );
+    if (!anchor) return null;
+    const index = Number(anchor.dataset.index);
+    return dots[index]?.status === "ghost" ? null : { index, anchor };
+  }
 
-    return Array.from({ length: displayTotal }, (_, i) => {
-      const startDate = addUnits(gridStartDate, i, viewMode);
-      const endDate = addUnits(gridStartDate, i + 1, viewMode);
-      const rowIndex = Math.floor(i / columns);
-      const positionInRow = i % columns;
-      const isGhost =
-        viewMode === "years"
-          ? false
-          : rowIndex === 0
-            ? positionInRow < boundaryPosition
-            : rowIndex === lastRowIndex
-              ? positionInRow > boundaryPosition
-              : false;
-      const isCurrent = !isGhost && now >= startDate && now < endDate;
-      const isLived = !isGhost && !isCurrent && endDate <= now;
-      const clampedDate = isGhost
-        ? startDate
-        : new Date(Math.max(startDate.getTime(), birthDate.getTime()));
-
-      return {
-        isGhost,
-        isLived,
-        isCurrent,
-        milestones: [],
-        date: clampedDate,
-        startDate,
-        endDate,
-        positionInRow,
-        rowLabel:
-          viewMode === "years"
-            ? rowLabels[rowIndex]
-            : `${t.yearLabel} ${rowLabels[rowIndex]}`,
-      };
-    });
-  }, [
-    birthDate,
-    columns,
-    displayTotal,
-    gridStartDate,
-    now,
-    rowLabels,
-    boundaryPosition,
-    t.yearLabel,
-    viewMode,
-  ]);
-
-  const milestoneMap = useMemo(
-    () => buildMilestoneMap(baseDots, milestones),
-    [baseDots, milestones],
-  );
-
-  const dots = useMemo(() => {
-    return baseDots.map((dot, i) => ({
-      ...dot,
-      milestones: milestoneMap.get(i) ?? [],
-    }));
-  }, [baseDots, milestoneMap]);
-
-  const dotSize =
-    viewMode === "weeks" ? "sm" : viewMode === "months" ? "md" : "lg";
-
-  const sizeClasses = {
-    sm: "h-2 w-2 sm:h-2.5 sm:w-2.5",
-    md: "h-3 w-3 sm:h-4 sm:w-4",
-    lg: "h-5 w-5 sm:h-7 sm:w-7",
-  };
-
-  const gapClasses = {
-    sm: "gap-[2px] sm:gap-[3px]",
-    md: "gap-1 sm:gap-1.5",
-    lg: "gap-1.5 sm:gap-2",
-  };
-
-  // Stable callbacks
-  const handleMouseEnter = useCallback((i: number) => setHoveredIndex(i), []);
-  const handleMouseLeave = useCallback(() => setHoveredIndex(null), []);
-  const handleDotClick = useCallback(
-    (date: Date) => onDotClick?.(date),
-    [onDotClick],
-  );
-
-  // Keyboard navigation inside the grid
-  const moveFocus = useCallback(
-    (nextIdx: number) => {
-      if (nextIdx < 0 || nextIdx >= displayTotal) return;
-      setFocusedIndex(nextIdx);
-      // Move DOM focus to the cell
-      const container = gridContainerRef.current;
-      if (container) {
-        const cells = container.querySelectorAll<HTMLElement>(
-          "[data-dot-cell='true']",
-        );
-        cells[nextIdx]?.focus({ preventScroll: false });
-      }
-    },
-    [displayTotal],
-  );
-
-  const handleGridKeyDown = useCallback(
-    (e: ReactKeyboardEvent, index: number) => {
-      let handled = true;
-      switch (e.key) {
-        case "ArrowRight":
-          moveFocus(index + 1);
-          break;
-        case "ArrowLeft":
-          moveFocus(index - 1);
-          break;
-        case "ArrowDown":
-          moveFocus(index + columns);
-          break;
-        case "ArrowUp":
-          moveFocus(index - columns);
-          break;
-        case "Home":
-          moveFocus(0);
-          break;
-        case "End":
-          moveFocus(displayTotal - 1);
-          break;
-        default:
-          handled = false;
-      }
-      if (handled) e.preventDefault();
-    },
-    [moveFocus, columns, displayTotal],
-  );
-
-  // Aria labels cache
-  const ariaLabels = useMemo(() => {
-    const labels = {
-      dotLived: t.dotLived,
-      dotFuture: t.dotFuture,
-      dotToday: t.dotToday,
+  function handleKeyDown(event: ReactKeyboardEvent) {
+    const target = (event.target as Element).closest<HTMLElement>(
+      "[data-index]",
+    );
+    if (!target) return;
+    const index = Number(target.dataset.index);
+    const forward = document.documentElement.dir === "rtl" ? -1 : 1;
+    const moves: Record<string, number> = {
+      ArrowRight: index + forward,
+      ArrowLeft: index - forward,
+      ArrowDown: index + columns,
+      ArrowUp: index - columns,
+      Home: 0,
+      End: dots.length - 1,
     };
-    return dots.map((dot) => buildDotAriaLabel(dot, dateLocale, labels));
-  }, [dots, dateLocale, t.dotLived, t.dotFuture, t.dotToday]);
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    gridRef.current
+      ?.querySelector<HTMLElement>(`[data-index="${next}"]`)
+      ?.focus();
+  }
 
-  // Top 3 rows — tooltips go below instead of above
-  const topRowThreshold = columns * 3;
+  const activeDot = active && !hideTooltip ? dots[active.index] : undefined;
 
   return (
-    <div className="relative w-full overflow-x-auto overflow-y-visible">
-      <div className="flex flex-col items-center">
-        <div className="mb-1">
-          <p className="text-[10px] text-zinc-400 dark:text-zinc-500">
-            {viewMode === "weeks" && t.eachRowYear(columns)}
-            {viewMode === "months" && t.eachRowYearMonths(columns)}
-            {viewMode === "years" && t.eachRowDecade(columns)}
-          </p>
-        </div>
+    <div>
+      <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
+        {viewMode === "years" ? t.eachRowDecade : t.eachRowYear}
+      </p>
 
-        <div className="flex">
-          {/* Row labels column */}
-          <div
-            className={`flex flex-col ${gapClasses[dotSize]} mr-1 sm:mr-2 shrink-0`}
-            aria-hidden="true"
-          >
-            {rowLabels.map((label, i) => (
-              <div
-                key={label}
-                className={`flex items-center justify-end ${sizeClasses[dotSize]}`}
-              >
-                {(viewMode === "years" || i % 5 === 0) && (
-                  <span className="text-[9px] leading-none text-zinc-400 sm:text-[10px] dark:text-zinc-500">
-                    {label}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* Dots grid */}
-          <div
-            ref={gridContainerRef}
-            data-grid={t.gridLabel}
-            className={`grid ${gapClasses[dotSize]}`}
-            style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
-          >
-            {dots.map((dot, i) => (
-              <Dot
-                key={dot.startDate.toISOString()}
-                dot={dot}
-                sizeClass={sizeClasses[dotSize]}
-                dotShape={dotShape}
-                isHovered={hoveredIndex === i}
-                isFocused={focusedIndex === i}
-                onMouseEnter={() => handleMouseEnter(i)}
-                onMouseLeave={handleMouseLeave}
-                onClick={() => handleDotClick(dot.date)}
-                onKeyDown={(e) => handleGridKeyDown(e, i)}
-                viewMode={viewMode}
-                isTopRows={i < topRowThreshold}
-                dateLocale={dateLocale}
-                weekLabel={t.weekLabel}
-                monthLabel={t.monthLabel}
-                ariaLabel={ariaLabels[i]}
-              />
-            ))}
-          </div>
+      <div className={`relative ${GRID_WIDTH[viewMode]}`}>
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is not a grid of dots */}
+        <div
+          ref={gridRef}
+          role="group"
+          aria-label={t.gridLabel}
+          className="grid"
+          style={{
+            gridTemplateColumns: `auto repeat(${columns}, minmax(0, 1fr))`,
+          }}
+          onMouseOver={(e) => setActive(cellFrom(e))}
+          onMouseLeave={() => setActive(null)}
+          onFocus={(e) => setActive(cellFrom(e))}
+          onBlur={() => setActive(null)}
+          onKeyDown={handleKeyDown}
+          onClick={(e) => {
+            const cell = cellFrom(e);
+            if (cell) onDotClick?.(dots[cell.index].date);
+          }}
+        >
+          <Cells
+            dots={dots}
+            labels={labels}
+            columns={columns}
+            dotShape={dotShape}
+            dateLocale={dateLocale}
+            interactive={!!onDotClick}
+          />
         </div>
-
-        {/* Legend */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-zinc-500 dark:text-zinc-400">
-          <div className="flex items-center gap-1.5">
-            <div className="h-2.5 w-2.5 rounded-full bg-zinc-800 dark:bg-zinc-200" />
-            <span>{t.lived}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="h-2.5 w-2.5 rounded-full bg-blue-500 dark:bg-blue-400 dot-today-pulse" />
-            <span>{t.today}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="h-2.5 w-2.5 rounded-full bg-zinc-200 dark:bg-zinc-700" />
-            <span>{t.toLive}</span>
-          </div>
-          {milestones.length > 0 &&
-            milestones.map((m) => (
-              <div key={m.id} className="flex items-center gap-1.5">
-                <div
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: m.color }}
-                />
-                <span>{m.label}</span>
-              </div>
-            ))}
-        </div>
+        {active && activeDot && (
+          <Tooltip
+            dot={activeDot}
+            anchor={active.anchor}
+            viewMode={viewMode}
+            dateLocale={dateLocale}
+          />
+        )}
       </div>
+
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <LegendItem className={STATUS_CLASS.lived} label={t.lived} />
+        <LegendItem className={STATUS_CLASS.today} label={t.today} />
+        <LegendItem className={STATUS_CLASS.future} label={t.toLive} />
+        {showMilestoneLegend &&
+          milestones.map((m) => (
+            <LegendItem key={m.id} color={m.color} label={m.label} />
+          ))}
+      </ul>
     </div>
   );
 }

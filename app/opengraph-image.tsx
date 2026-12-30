@@ -25,7 +25,7 @@ function dotGrid() {
 
 export default async function OgImage() {
   const [regular, bold] = await Promise.all(
-    ["Geist-Regular.ttf", "Geist-Bold.ttf"].map((file) =>
+    ["Figtree-Regular.ttf", "Figtree-Bold.ttf"].map((file) =>
       readFile(join(process.cwd(), "assets", file)),
     ),
   );
@@ -38,7 +38,7 @@ export default async function OgImage() {
         display: "flex",
         flexDirection: "column",
         backgroundColor: "#18181b",
-        fontFamily: "Geist",
+        fontFamily: "Figtree",
       }}
     >
       {/* biome-ignore lint/performance/noImgElement: next/image is not available in ImageResponse */}
@@ -72,8 +72,8 @@ export default async function OgImage() {
     {
       ...size,
       fonts: [
-        { name: "Geist", data: regular, weight: 400 },
-        { name: "Geist", data: bold, weight: 700 },
+        { name: "Figtree", data: regular, weight: 400 },
+        { name: "Figtree", data: bold, weight: 700 },
       ],
     },
   );

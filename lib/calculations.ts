@@ -1,4 +1,4 @@
-import type { Milestone, ViewMode } from "./types";
+import type { ViewMode } from "./types";
 
 /** Parse a YYYY-MM-DD string as a local date (not UTC). */
 export function parseLocalDate(dateStr: string): Date {
@@ -35,17 +35,6 @@ export function getUnitsBetween(
   }
 }
 
-export function getTotalUnits(lifeExpectancy: number, mode: ViewMode): number {
-  switch (mode) {
-    case "weeks":
-      return lifeExpectancy * 52;
-    case "months":
-      return lifeExpectancy * 12;
-    case "years":
-      return lifeExpectancy;
-  }
-}
-
 export function getColumnsForMode(mode: ViewMode): number {
   switch (mode) {
     case "weeks":
@@ -73,41 +62,33 @@ export function addUnits(date: Date, units: number, mode: ViewMode): Date {
   return next;
 }
 
-export function getDateForUnit(
-  birthDate: Date,
-  index: number,
-  mode: ViewMode,
+/** Whole calendar days between two local dates, immune to DST changes. */
+function daysBetween(start: Date, end: Date): number {
+  const utc = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((utc(end) - utc(start)) / 86_400_000);
+}
+
+/** Column of a date inside its calendar-year row. */
+export function getColumnInYear(date: Date, mode: "weeks" | "months"): number {
+  if (mode === "months") return date.getMonth();
+  const day = daysBetween(new Date(date.getFullYear(), 0, 1), date);
+  return Math.min(51, Math.floor(day / 7));
+}
+
+/**
+ * Start of a cell in a calendar-year row. Weeks restart every January 1st and
+ * the 52nd takes the one or two days left over, so rows never drift from the
+ * year they are labelled with. Passing `column + 1` gives the end of the cell.
+ */
+export function getCellStart(
+  year: number,
+  column: number,
+  mode: "weeks" | "months",
 ): Date {
-  return addUnits(birthDate, index, mode);
-}
-
-export function getLivedUnits(birthDate: Date, mode: ViewMode): number {
-  return getUnitsBetween(birthDate, new Date(), mode);
-}
-
-export function getMilestoneForUnit(
-  birthDate: Date,
-  index: number,
-  mode: ViewMode,
-  milestones: Milestone[],
-): Milestone | undefined {
-  return getMilestonesForUnit(birthDate, index, mode, milestones)[0];
-}
-
-export function getMilestonesForUnit(
-  birthDate: Date,
-  index: number,
-  mode: ViewMode,
-  milestones: Milestone[],
-): Milestone[] {
-  const unitDate = getDateForUnit(birthDate, index, mode);
-  const nextUnitDate = getDateForUnit(birthDate, index + 1, mode);
-
-  return milestones.filter((m) => {
-    const mStart = parseLocalDate(m.date);
-    const mEnd = m.endDate ? parseLocalDate(m.endDate) : mStart;
-    return mEnd >= unitDate && mStart < nextUnitDate;
-  });
+  if (mode === "months") return new Date(year, column, 1);
+  return column >= 52
+    ? new Date(year + 1, 0, 1)
+    : new Date(year, 0, 1 + column * 7);
 }
 
 export function formatDate(date: Date, dateLocale = "es-ES"): string {
@@ -118,43 +99,47 @@ export function formatDate(date: Date, dateLocale = "es-ES"): string {
   });
 }
 
+/** One date, or a localized range when there is an end date. */
+export function formatDateRange(
+  start: string,
+  end: string | undefined,
+  dateLocale: string,
+): string {
+  const from = parseLocalDate(start);
+  if (!end || end < start) return formatDate(from, dateLocale);
+  return new Intl.DateTimeFormat(dateLocale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatRange(from, parseLocalDate(end));
+}
+
 export function getStats(birthDate: Date, lifeExpectancy: number) {
   const now = new Date();
-  const msPerDay = 1000 * 60 * 60 * 24;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endDate = addUnits(birthDate, lifeExpectancy, "years");
 
-  const daysLived = Math.floor(
-    (now.getTime() - birthDate.getTime()) / msPerDay,
-  );
-  const weeksLived = Math.floor(daysLived / 7);
-  const totalWeeks = lifeExpectancy * 52;
-  const weeksRemaining = Math.max(0, totalWeeks - weeksLived);
-  const percentLived = Math.min(100, (weeksLived / totalWeeks) * 100);
+  const daysLived = daysBetween(birthDate, today);
+  const daysRemaining = Math.max(0, daysBetween(today, endDate));
 
-  const nextBirthday = new Date(birthDate);
-  nextBirthday.setFullYear(now.getFullYear());
-  if (nextBirthday <= now) {
-    nextBirthday.setFullYear(now.getFullYear() + 1);
-  }
-  const daysUntilBirthday = Math.ceil(
-    (nextBirthday.getTime() - now.getTime()) / msPerDay,
-  );
-
-  // Precise age: compare year/month/day directly instead of dividing by 365.25
-  let age = now.getFullYear() - birthDate.getFullYear();
-  const monthDiff = now.getMonth() - birthDate.getMonth();
-  if (
-    monthDiff < 0 ||
-    (monthDiff === 0 && now.getDate() < birthDate.getDate())
-  ) {
-    age--;
-  }
+  const birthdayIn = (year: number) =>
+    new Date(year, birthDate.getMonth(), birthDate.getDate());
+  const thisYear = birthdayIn(today.getFullYear());
+  const nextBirthday =
+    thisYear >= today ? thisYear : birthdayIn(today.getFullYear() + 1);
 
   return {
-    age,
+    age:
+      today.getFullYear() -
+      birthDate.getFullYear() -
+      (thisYear > today ? 1 : 0),
     daysLived,
-    weeksLived,
-    weeksRemaining,
-    percentLived,
-    daysUntilBirthday,
+    weeksLived: Math.floor(daysLived / 7),
+    weeksRemaining: Math.floor(daysRemaining / 7),
+    percentLived: Math.min(
+      100,
+      (daysLived / daysBetween(birthDate, endDate)) * 100,
+    ),
+    daysUntilBirthday: daysBetween(today, nextBirthday),
   };
 }

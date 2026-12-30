@@ -1,35 +1,36 @@
 "use client";
 
-import {
-  CaretDown,
-  Check,
-  DownloadSimple,
-  Export,
-  LinkSimple,
-  List,
-  UploadSimple,
-} from "@phosphor-icons/react";
-import { AnimatePresence, domAnimation, LazyMotion, m } from "framer-motion";
+import { Check, GearSix, LinkSimple } from "@phosphor-icons/react";
+import { AnimatePresence, domAnimation, LazyMotion } from "framer-motion";
 import dynamic from "next/dynamic";
 import {
   type ChangeEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { DotGrid } from "@/components/DotGrid";
 import { Footer } from "@/components/Footer";
-import { LocalePicker } from "@/components/LocalePicker";
-import { Logo } from "@/components/Logo";
-import { MilestoneEditor } from "@/components/MilestoneEditor";
-import { QuickMilestone } from "@/components/QuickMilestone";
+import { Header } from "@/components/Header";
+import {
+  MilestoneDialog,
+  type MilestoneDraft,
+} from "@/components/MilestoneDialog";
+import {
+  type MilestoneData,
+  nextMilestoneColor,
+} from "@/components/MilestoneForm";
+import { MilestoneList } from "@/components/MilestoneList";
 import { SeoContent } from "@/components/SeoContent";
 import { StatsPanel } from "@/components/StatsPanel";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { parseLocalDate } from "@/lib/calculations";
+import { buttonClass, IconButton } from "@/components/ui";
+import { ViewModeToggle } from "@/components/ViewModeToggle";
+import { formatLocalDateISO, parseLocalDate } from "@/lib/calculations";
 import {
   getDateLocale,
+  getDirection,
   I18nProvider,
   LOCALE_STORAGE_KEY,
   type Locale,
@@ -41,9 +42,14 @@ import {
   loadConfig,
   parseImportedConfig,
   saveConfig,
-  THEME_STORAGE_KEY,
 } from "@/lib/storage";
-import type { LifeConfig, Milestone } from "@/lib/types";
+import {
+  applyTheme,
+  getStoredTheme,
+  isThemePreference,
+  saveTheme,
+} from "@/lib/theme";
+import type { LifeConfig, ViewMode } from "@/lib/types";
 
 interface Props {
   initialConfig?: LifeConfig;
@@ -51,8 +57,46 @@ interface Props {
   showSeoContent?: boolean;
 }
 
-type ThemePreference = "light" | "dark" | "system";
-type ToastTone = "error" | "success";
+const IMAGE_PADDING = 24;
+// The only styles the grid uses. Copying every computed style of its 4,000+
+// dots is what makes html-to-image slow.
+const IMAGE_STYLES = [
+  "align-items",
+  "align-self",
+  "appearance",
+  "aspect-ratio",
+  "background-color",
+  "background-image",
+  "border-radius",
+  "border-width",
+  "box-shadow",
+  "box-sizing",
+  "color",
+  "column-gap",
+  "direction",
+  "display",
+  "flex-shrink",
+  "flex-wrap",
+  "font-family",
+  "font-size",
+  "font-variant-numeric",
+  "font-weight",
+  "grid-template-columns",
+  "height",
+  "justify-content",
+  "line-height",
+  "list-style-type",
+  "margin",
+  "max-width",
+  "opacity",
+  "padding",
+  "position",
+  "rotate",
+  "row-gap",
+  "scale",
+  "width",
+];
+const VIEW_MODES: ViewMode[] = ["weeks", "months", "years"];
 
 const HelpDialog = dynamic(
   () => import("@/components/HelpDialog").then((mod) => mod.HelpDialog),
@@ -66,29 +110,8 @@ const WelcomeScreen = dynamic(() =>
   import("@/components/WelcomeScreen").then((mod) => mod.WelcomeScreen),
 );
 
-function getStoredThemePreference(): ThemePreference {
-  const theme = localStorage.getItem(THEME_STORAGE_KEY);
-  return theme === "light" || theme === "dark" ? theme : "system";
-}
-
-function applyThemePreference(theme: ThemePreference): void {
-  if (theme === "system") {
-    const prefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)",
-    ).matches;
-    document.documentElement.classList.toggle("dark", prefersDark);
-    return;
-  }
-
-  document.documentElement.classList.toggle("dark", theme === "dark");
-}
-
 function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && value in locales;
-}
-
-function isThemePreference(value: unknown): value is ThemePreference {
-  return value === "light" || value === "dark" || value === "system";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -107,7 +130,7 @@ export function HomeClient({
   const [showControls, setShowControls] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [quickMilestoneDate, setQuickMilestoneDate] = useState<Date | null>(
+  const [milestoneDraft, setMilestoneDraft] = useState<MilestoneDraft | null>(
     null,
   );
   const [locale, setLocale] = useState<Locale>("es");
@@ -118,19 +141,16 @@ export function HomeClient({
   const [controlsMounted, setControlsMounted] = useState(false);
   if (showHelp && !helpMounted) setHelpMounted(true);
   if (showControls && !controlsMounted) setControlsMounted(true);
-  const [showMilestones, setShowMilestones] = useState(false);
-  const [toast, setToast] = useState<{
-    message: string;
-    tone: ToastTone;
-  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
-  const clearGridHoverRef = useRef<(() => void) | null>(null);
   const swipeStartX = useRef<number | null>(null);
   const swipeStartY = useRef<number | null>(null);
-  const toastTimeoutRef = useRef<number | null>(null);
+  const errorTimeoutRef = useRef<number | null>(null);
 
-  useEffect(() => {
+  // Layout effect: the saved config replaces the server-rendered placeholder
+  // before the browser paints. See lib/initScript.ts.
+  useLayoutEffect(() => {
     if (initialSharedConfig) {
       setSharedConfig(initialSharedConfig);
       setConfig(initialSharedConfig);
@@ -142,20 +162,19 @@ export function HomeClient({
         setConfig(cfg);
       } else {
         setSharedConfig(null);
-        setConfig(loadConfig());
+        const saved = loadConfig();
+        const view = new URLSearchParams(window.location.search).get("view");
+        const viewMode = VIEW_MODES.find((mode) => mode === view);
+        setConfig(viewMode ? { ...saved, viewMode } : saved);
       }
     }
 
-    const themePreference = getStoredThemePreference();
-    applyThemePreference(themePreference);
+    delete document.documentElement.dataset.returning;
+    applyTheme(getStoredTheme());
 
     // Follow OS preference when the user hasn't pinned a theme.
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const themeHandler = (e: MediaQueryListEvent) => {
-      if (getStoredThemePreference() === "system") {
-        document.documentElement.classList.toggle("dark", e.matches);
-      }
-    };
+    const themeHandler = () => applyTheme(getStoredTheme());
     mq.addEventListener("change", themeHandler);
 
     // Apply saved locale
@@ -178,13 +197,24 @@ export function HomeClient({
     (partial: Partial<LifeConfig>) => {
       const next = { ...config, ...partial };
       setConfig(next);
+      // A shared view must never overwrite the visitor's own data.
+      if (sharedConfig !== null) return;
       saveConfig(next);
+      if (partial.viewMode) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("view", partial.viewMode);
+        window.history.replaceState(null, "", url);
+      }
     },
-    [config],
+    [config, sharedConfig],
   );
 
+  const changeLocale = useCallback((next: Locale) => {
+    setLocale(next);
+    localStorage.setItem(LOCALE_STORAGE_KEY, next);
+  }, []);
+
   useEffect(() => {
-    if (sharedConfig !== null) return;
     const handleTouchStart = (e: TouchEvent) => {
       swipeStartX.current = e.touches[0].clientX;
       swipeStartY.current = e.touches[0].clientY;
@@ -216,11 +246,12 @@ export function HomeClient({
       window.removeEventListener("touchstart", handleTouchStart);
       window.removeEventListener("touchend", handleTouchEnd);
     };
-  }, [showControls, sharedConfig]);
+  }, [showControls]);
 
   useEffect(() => {
     if (!config?.birthDate) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       switch (e.key) {
@@ -249,25 +280,21 @@ export function HomeClient({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [config, update]);
 
-  const showToast = useCallback(
-    (message: string, tone: ToastTone = "error") => {
-      if (toastTimeoutRef.current !== null) {
-        window.clearTimeout(toastTimeoutRef.current);
-      }
-
-      setToast({ message, tone });
-      toastTimeoutRef.current = window.setTimeout(() => {
-        setToast(null);
-        toastTimeoutRef.current = null;
-      }, 3000);
-    },
-    [],
-  );
+  const showError = useCallback((message: string) => {
+    if (errorTimeoutRef.current !== null) {
+      window.clearTimeout(errorTimeoutRef.current);
+    }
+    setError(message);
+    errorTimeoutRef.current = window.setTimeout(() => {
+      setError(null);
+      errorTimeoutRef.current = null;
+    }, 5000);
+  }, []);
 
   useEffect(() => {
     return () => {
-      if (toastTimeoutRef.current !== null) {
-        window.clearTimeout(toastTimeoutRef.current);
+      if (errorTimeoutRef.current !== null) {
+        window.clearTimeout(errorTimeoutRef.current);
       }
     };
   }, []);
@@ -275,8 +302,7 @@ export function HomeClient({
   const exportChart = useCallback(async () => {
     if (!gridRef.current || exporting) return;
     setExporting(true);
-    // Clear any hovered tooltip so it doesn't appear in the exported image
-    clearGridHoverRef.current?.();
+    // Let React hide the tooltip and add the milestone legend first
     await new Promise((r) =>
       requestAnimationFrame(() => requestAnimationFrame(r)),
     );
@@ -287,10 +313,11 @@ export function HomeClient({
         backgroundColor: document.documentElement.classList.contains("dark")
           ? "#18181b"
           : "#ffffff",
+        includeStyleProperties: IMAGE_STYLES,
         pixelRatio: isMobile ? 1 : 2,
-        width: gridRef.current.scrollWidth,
-        height: gridRef.current.scrollHeight,
-        style: { overflow: "hidden" },
+        width: gridRef.current.offsetWidth + IMAGE_PADDING * 2,
+        height: gridRef.current.offsetHeight + IMAGE_PADDING * 2,
+        style: { padding: `${IMAGE_PADDING}px`, boxSizing: "border-box" },
       });
 
       // Convert data URL to blob for better mobile compatibility
@@ -310,12 +337,14 @@ export function HomeClient({
         link.click();
         URL.revokeObjectURL(url);
       }
-    } catch {
-      showToast(t.exportError);
+    } catch (err) {
+      // Closing the share sheet is not a failure
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      showError(t.exportError);
     } finally {
       setExporting(false);
     }
-  }, [exporting, showToast, t.exportError]);
+  }, [exporting, showError, t.exportError]);
 
   const handleShare = useCallback(async () => {
     if (!config || !config.birthDate) return;
@@ -330,9 +359,9 @@ export function HomeClient({
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2000);
     } catch {
-      showToast(t.shareLinkError);
+      showError(t.shareLinkError);
     }
-  }, [config, showToast, t.shareLinkError]);
+  }, [config, showError, t.shareLinkError]);
 
   const exportData = useCallback(() => {
     try {
@@ -341,7 +370,7 @@ export function HomeClient({
         version: 1,
         exportedAt: new Date().toISOString(),
         locale,
-        theme: getStoredThemePreference(),
+        theme: getStoredTheme(),
         config,
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -354,9 +383,9 @@ export function HomeClient({
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      showToast(t.exportDataError);
+      showError(t.exportDataError);
     }
-  }, [config, locale, showToast, t.exportDataError]);
+  }, [config, locale, showError, t.exportDataError]);
 
   const importData = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
@@ -368,12 +397,12 @@ export function HomeClient({
         const raw = JSON.parse(await file.text()) as unknown;
         const nextConfig = parseImportedConfig(raw);
         if (!nextConfig) {
-          showToast(t.importDataError);
+          showError(t.importDataError);
           return;
         }
 
         let nextLocale = locale;
-        let nextTheme = getStoredThemePreference();
+        let nextTheme = getStoredTheme();
 
         if (isRecord(raw)) {
           if (isLocale(raw.locale)) {
@@ -387,24 +416,15 @@ export function HomeClient({
         setSharedConfig(null);
         setConfig(nextConfig);
         saveConfig(nextConfig);
-        setLocale(nextLocale);
-        localStorage.setItem(LOCALE_STORAGE_KEY, nextLocale);
-
-        if (nextTheme === "system") {
-          localStorage.removeItem(THEME_STORAGE_KEY);
-        } else {
-          localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
-        }
-        applyThemePreference(nextTheme);
+        changeLocale(nextLocale);
+        saveTheme(nextTheme);
         setShowControls(false);
-        setShowMilestones(false);
-        setQuickMilestoneDate(null);
-        showToast(t.importDataSuccess, "success");
+        setMilestoneDraft(null);
       } catch {
-        showToast(t.importDataError);
+        showError(t.importDataError);
       }
     },
-    [locale, showToast, t.importDataError, t.importDataSuccess],
+    [locale, changeLocale, showError, t.importDataError],
   );
 
   const isShared = sharedConfig !== null;
@@ -412,16 +432,24 @@ export function HomeClient({
   useEffect(() => {
     document.title = t.pageTitle;
     document.documentElement.lang = locale;
+    document.documentElement.dir = getDirection(locale);
   }, [t.pageTitle, locale]);
 
   if (!config.birthDate) {
     return (
       <LazyMotion features={domAnimation} strict>
         <I18nProvider value={t}>
-          <div className="bg-white dark:bg-zinc-900">
-            <WelcomeScreen onSubmit={(birthDate) => update({ birthDate })} />
+          <div className="returning-only min-h-screen">
+            <Header />
+          </div>
+          <div className="welcome-only">
+            <WelcomeScreen
+              locale={locale}
+              onLocaleChange={changeLocale}
+              onSubmit={(birthDate) => update({ birthDate })}
+            />
             {showSeoContent && (
-              <main className="mx-auto max-w-6xl px-4 pb-12">
+              <main className="mx-auto max-w-6xl px-4">
                 <SeoContent locale={locale} />
               </main>
             )}
@@ -434,10 +462,29 @@ export function HomeClient({
 
   const birthDate = parseLocalDate(config.birthDate);
 
+  function newMilestone(date: string) {
+    const color = nextMilestoneColor(config.milestones.length);
+    setMilestoneDraft({ label: "", date, color });
+  }
+
+  function setMilestones(milestones: LifeConfig["milestones"]) {
+    update({ milestones });
+    setMilestoneDraft(null);
+  }
+
+  function saveMilestone(data: MilestoneData) {
+    const id = milestoneDraft?.id;
+    setMilestones(
+      id === undefined
+        ? [...config.milestones, { id: crypto.randomUUID(), ...data }]
+        : config.milestones.map((m) => (m.id === id ? { id, ...data } : m)),
+    );
+  }
+
   return (
     <LazyMotion features={domAnimation} strict>
       <I18nProvider value={t}>
-        <div className="min-h-screen bg-white dark:bg-zinc-900">
+        <div className="min-h-screen">
           <input
             ref={importInputRef}
             type="file"
@@ -446,163 +493,106 @@ export function HomeClient({
             className="hidden"
           />
 
-          {/* Header */}
-          <header className="sticky top-0 z-40 border-b border-zinc-100 bg-white/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
-            <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Logo size={22} />
-                <h1 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-                  dot life
-                </h1>
+          <Header>
+            {isShared ? (
+              <a href="/" className={buttonClass("primary")}>
+                {t.createMine}
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleShare}
+                className={buttonClass("primary")}
+              >
+                {linkCopied ? <Check size={18} /> : <LinkSimple size={18} />}
+                {/* Both labels take up space so the button keeps its width */}
+                <span className="grid" aria-live="polite">
+                  <span
+                    className={`col-start-1 row-start-1 ${linkCopied ? "invisible" : ""}`}
+                  >
+                    {t.shareLink}
+                  </span>
+                  <span
+                    className={`col-start-1 row-start-1 ${linkCopied ? "" : "invisible"}`}
+                  >
+                    {t.linkCopied}
+                  </span>
+                </span>
+              </button>
+            )}
+            <IconButton
+              label={t.settings}
+              onClick={() => setShowControls(true)}
+            >
+              <GearSix size={20} />
+            </IconButton>
+          </Header>
+
+          <main
+            className={`mx-auto grid max-w-6xl gap-10 px-4 pt-4 ${
+              isShared ? "" : "lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16"
+            }`}
+          >
+            <h1 className="sr-only">{isShared ? t.sharedView : t.gridLabel}</h1>
+
+            <div className="min-w-0 max-w-3xl">
+              <div className="mb-4">
+                <ViewModeToggle
+                  value={config.viewMode}
+                  onChange={(viewMode) => update({ viewMode })}
+                />
               </div>
-              <div className="flex items-center gap-2">
-                {!isShared && (
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    className="rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                    aria-label={t.shareLink}
-                  >
-                    {linkCopied ? (
-                      <Check size={18} className="text-emerald-500" />
-                    ) : (
-                      <LinkSimple size={18} />
-                    )}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={exportChart}
-                  disabled={exporting}
-                  className="hidden sm:inline-flex rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                  aria-label={t.exportChart}
-                >
-                  {exporting ? (
-                    <div className="h-[18px] w-[18px] animate-spin rounded-full border-2 border-current border-t-transparent" />
-                  ) : (
-                    <Export size={18} />
-                  )}
-                </button>
-                {!isShared && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => importInputRef.current?.click()}
-                      className="hidden md:inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                    >
-                      <UploadSimple size={18} />
-                      {t.importData}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={exportData}
-                      className="hidden md:inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                    >
-                      <DownloadSimple size={18} />
-                      {t.exportData}
-                    </button>
-                  </>
-                )}
-                <LocalePicker value={locale} onChange={setLocale} />
-                <ThemeToggle />
-                {!isShared && (
-                  <button
-                    type="button"
-                    onClick={() => setShowControls(!showControls)}
-                    className="rounded-lg border border-zinc-200 p-2 text-zinc-500 transition-colors hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100"
-                    aria-label={t.settings}
-                  >
-                    <List size={18} />
-                  </button>
-                )}
+              <div ref={gridRef}>
+                <DotGrid
+                  birthDate={birthDate}
+                  lifeExpectancy={config.lifeExpectancy}
+                  viewMode={config.viewMode}
+                  milestones={config.milestones}
+                  dotShape={config.dotShape ?? "circle"}
+                  onDotClick={
+                    isShared
+                      ? undefined
+                      : (date) => newMilestone(formatLocalDateISO(date))
+                  }
+                  dateLocale={dateLocale}
+                  showMilestoneLegend={isShared || exporting}
+                  hideTooltip={exporting}
+                />
               </div>
             </div>
-          </header>
 
-          <main className="mx-auto max-w-6xl px-4 py-6">
-            {/* Shared view banner */}
-            {isShared && (
-              <div className="mb-6 flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-800/50">
-                <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  {t.sharedView}
-                </p>
-                <a
-                  href="/"
-                  className="text-sm font-medium text-zinc-900 underline underline-offset-2 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
-                >
-                  {t.welcomeStart}
-                </a>
-              </div>
-            )}
-
-            {/* Stats */}
             {!isShared && (
-              <div className="mb-3">
+              <aside className="space-y-10">
                 <StatsPanel
                   birthDate={birthDate}
                   lifeExpectancy={config.lifeExpectancy}
-                  locale={locale}
+                  dateLocale={dateLocale}
                 />
-              </div>
+                <MilestoneList
+                  milestones={config.milestones}
+                  dateLocale={dateLocale}
+                  onAdd={() => newMilestone("")}
+                  onEdit={setMilestoneDraft}
+                />
+              </aside>
             )}
-
-            {/* Milestones */}
-            {!isShared && (
-              <div className="mb-3 rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowMilestones((v) => !v)}
-                  className="flex w-full items-center justify-between p-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-                >
-                  <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-                    {t.milestones} ({config.milestones.length})
-                  </span>
-                  <CaretDown
-                    size={16}
-                    className={`text-zinc-400 transition-transform duration-200 ${showMilestones ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {showMilestones && (
-                  <div className="border-t border-zinc-200 dark:border-zinc-700 p-4">
-                    <MilestoneEditor
-                      milestones={config.milestones}
-                      onChange={(milestones) => update({ milestones })}
-                      birthDate={config.birthDate}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Dot Grid */}
-            <div
-              ref={gridRef}
-              className="rounded-xl border border-zinc-200 p-4 sm:p-6 dark:border-zinc-700"
-            >
-              <DotGrid
-                birthDate={birthDate}
-                lifeExpectancy={config.lifeExpectancy}
-                viewMode={config.viewMode}
-                milestones={config.milestones}
-                dotShape={config.dotShape ?? "circle"}
-                onDotClick={
-                  isShared ? undefined : (date) => setQuickMilestoneDate(date)
-                }
-                dateLocale={dateLocale}
-                clearHoverRef={clearGridHoverRef}
-              />
-            </div>
-
-            {showSeoContent && <SeoContent locale={locale} />}
           </main>
 
-          {!isShared && controlsMounted && (
+          {controlsMounted && (
             <SettingsDrawer
               open={showControls}
               onClose={() => setShowControls(false)}
               config={config}
               onUpdate={update}
               onShowHelp={() => setShowHelp(true)}
+              isShared={isShared}
+              locale={locale}
+              dateLocale={dateLocale}
+              onLocaleChange={changeLocale}
+              onDownloadImage={exportChart}
+              downloading={exporting}
+              onSaveBackup={exportData}
+              onRestoreBackup={() => importInputRef.current?.click()}
             />
           )}
 
@@ -610,39 +600,32 @@ export function HomeClient({
             <HelpDialog open={showHelp} onClose={() => setShowHelp(false)} />
           )}
 
-          {!isShared && quickMilestoneDate && (
-            <QuickMilestone
-              date={quickMilestoneDate}
-              existingMilestones={config.milestones}
-              onSave={(milestone: Milestone) => {
-                update({ milestones: [...config.milestones, milestone] });
-                setQuickMilestoneDate(null);
-              }}
-              onCancel={() => setQuickMilestoneDate(null)}
-              dateLocale={dateLocale}
-            />
-          )}
-
-          {/* Footer */}
-          <Footer />
-
-          {/* Error toast */}
           <AnimatePresence>
-            {toast && (
-              <m.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 20 }}
-                className={`fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm shadow-lg ${
-                  toast.tone === "success"
-                    ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                    : "border border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
-                }`}
-              >
-                {toast.message}
-              </m.div>
+            {!isShared && milestoneDraft && (
+              <MilestoneDialog
+                draft={milestoneDraft}
+                birthDate={config.birthDate}
+                onSave={saveMilestone}
+                onDelete={() =>
+                  setMilestones(
+                    config.milestones.filter((m) => m.id !== milestoneDraft.id),
+                  )
+                }
+                onClose={() => setMilestoneDraft(null)}
+              />
             )}
           </AnimatePresence>
+
+          <Footer />
+
+          {error && (
+            <p
+              role="alert"
+              className="fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-lg bg-red-700 px-4 py-3 text-sm text-white"
+            >
+              {error}
+            </p>
+          )}
         </div>
       </I18nProvider>
     </LazyMotion>
